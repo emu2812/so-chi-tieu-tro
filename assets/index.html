@@ -1,0 +1,756 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0e7a4f">
+<title>Sổ Chi Tiêu Trọ</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --green: #0e7a4f; --green-d: #0a5c3c; --ink: #1c2420; --mut: #6b7670;
+    --line: #e3e8e5; --bg: #f4f6f5; --card: #ffffff; --red: #c0392b; --amber: #b7791f;
+  }
+  html, body { height: 100%; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg); color: var(--ink); font-size: 16px; line-height: 1.45;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .hidden { display: none !important; }
+  button { font: inherit; cursor: pointer; border: none; border-radius: 12px; }
+  input, select, textarea {
+    font: inherit; width: 100%; padding: 13px 14px; border: 1.5px solid var(--line);
+    border-radius: 12px; background: #fff; color: var(--ink);
+  }
+  input:focus, select:focus { outline: 2px solid var(--green); border-color: var(--green); }
+  label { display: block; font-size: 13px; font-weight: 600; color: var(--mut); margin: 14px 0 6px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; margin: 12px; }
+  .err { color: var(--red); font-size: 14px; min-height: 20px; margin-top: 10px; }
+  .ok-note { color: var(--green-d); font-size: 14px; margin-top: 10px; }
+  .mut { color: var(--mut); font-size: 13px; }
+  .big-btn {
+    width: 100%; padding: 15px; background: var(--green); color: #fff;
+    font-size: 17px; font-weight: 700; margin-top: 16px;
+  }
+  .big-btn:active { background: var(--green-d); }
+  .ghost-btn { width: 100%; padding: 12px; background: none; color: var(--green-d); font-weight: 600; margin-top: 6px; }
+  .mini-btn { padding: 8px 14px; font-size: 14px; font-weight: 600; background: #eef4f1; color: var(--green-d); }
+  .mini-btn.red { background: #fdecea; color: var(--red); }
+  .mini-btn.solid { background: var(--green); color: #fff; }
+
+  /* Gate */
+  #gate { max-width: 430px; margin: 0 auto; padding: 28px 8px 40px; }
+  #gate h1 { font-size: 26px; text-align: center; margin: 10px 0 2px; }
+  #gate .sub { text-align: center; color: var(--mut); font-size: 14px; margin-bottom: 8px; }
+
+  /* App frame */
+  #app { max-width: 560px; margin: 0 auto; padding-bottom: 178px; }
+  header.top {
+    position: sticky; top: 0; z-index: 5; background: var(--green); color: #fff;
+    padding: 12px 16px; display: flex; justify-content: space-between; align-items: baseline;
+  }
+  header.top .room { font-weight: 700; font-size: 17px; }
+  header.top .who { font-size: 13px; opacity: .9; }
+  .balance-big { text-align: center; padding: 10px 0 2px; }
+  .balance-big .num { font-size: 34px; font-weight: 800; letter-spacing: -.5px; }
+  .balance-big .lbl { font-size: 14px; color: var(--mut); }
+  .num.pos { color: var(--green-d); } .num.neg { color: var(--red); }
+  .rowline { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+  .rowline:last-child { border-bottom: none; }
+  .rowline .amt { font-weight: 700; white-space: nowrap; }
+  .transfer { font-size: 15px; padding: 8px 0; border-bottom: 1px dashed var(--line); }
+  .transfer:last-child { border-bottom: none; }
+  .transfer b { color: var(--green-d); }
+  h3.sec { font-size: 15px; margin: 4px 0 6px; }
+  .tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: #eef4f1; color: var(--green-d); vertical-align: 2px; }
+  .tag.lock { background: #f3e8d2; color: var(--amber); }
+  .tag.unclaimed { background: #fdecea; color: var(--red); }
+  .entry-actions { display: flex; gap: 6px; }
+  .entry-actions button { padding: 5px 10px; font-size: 13px; border-radius: 8px; background: #eef4f1; color: var(--green-d); font-weight: 600; }
+  .entry-actions button.del { background: #fdecea; color: var(--red); }
+
+  /* Calendar */
+  .cal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .cal-head button { padding: 6px 14px; background: #eef4f1; color: var(--green-d); font-weight: 700; }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+  .cal-grid .dow { text-align: center; font-size: 12px; color: var(--mut); font-weight: 700; padding: 4px 0; }
+  .cal-cell {
+    min-height: 52px; border: 1px solid var(--line); border-radius: 10px; padding: 4px 5px;
+    font-size: 13px; background: #fff; cursor: pointer;
+  }
+  .cal-cell .d { font-weight: 700; }
+  .cal-cell .t { font-size: 11px; color: var(--green-d); font-weight: 600; word-break: break-all; }
+  .cal-cell.sel { border-color: var(--green); outline: 2px solid var(--green); }
+  .cal-cell.dim { opacity: .35; }
+
+  /* Fixed action buttons + tab bar */
+  #bigbtns {
+    position: fixed; left: 0; right: 0; bottom: 62px; z-index: 10;
+    display: flex; gap: 10px; padding: 10px 12px; max-width: 560px; margin: 0 auto;
+    background: linear-gradient(transparent, var(--bg) 30%);
+  }
+  #bigbtns button { flex: 1; padding: 16px 6px; font-size: 16.5px; font-weight: 800; color: #fff; border-radius: 14px; box-shadow: 0 4px 14px rgba(0,0,0,.18); }
+  #btnAddExp { background: var(--green); }
+  #btnAddPay { background: #2456a6; }
+  nav#tabs {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; height: 62px;
+    background: #fff; border-top: 1px solid var(--line); display: flex; max-width: 560px; margin: 0 auto;
+  }
+  nav#tabs button { flex: 1; background: none; border-radius: 0; font-size: 12px; color: var(--mut); font-weight: 600; padding-top: 4px; }
+  nav#tabs button.on { color: var(--green-d); }
+  nav#tabs button .ic { display: block; font-size: 20px; line-height: 1.1; }
+
+  /* Modal */
+  #modalWrap {
+    position: fixed; inset: 0; z-index: 30; background: rgba(15,25,20,.5);
+    display: flex; align-items: flex-end; justify-content: center;
+  }
+  #modal {
+    background: #fff; width: 100%; max-width: 560px; max-height: 88vh; overflow-y: auto;
+    border-radius: 20px 20px 0 0; padding: 20px 18px 28px;
+  }
+  #modal h2 { font-size: 19px; margin-bottom: 4px; }
+  .seg { display: flex; gap: 8px; margin-top: 6px; }
+  .seg button { flex: 1; padding: 11px; background: #eef4f1; color: var(--mut); font-weight: 700; border-radius: 10px; }
+  .seg button.on { background: var(--green); color: #fff; }
+  .hist-item { padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 14.5px; }
+  .hist-item:last-child { border-bottom: none; }
+  .hist-item .when { color: var(--mut); font-size: 12px; }
+  .vote-box { border: 1.5px solid var(--amber); background: #fffaf0; border-radius: 12px; padding: 12px; margin-top: 10px; }
+  .vote-box .acts { display: flex; gap: 8px; margin-top: 10px; }
+  .vote-box .acts button { flex: 1; padding: 11px; font-weight: 700; }
+  #toast {
+    position: fixed; left: 50%; transform: translateX(-50%); bottom: 190px; z-index: 40;
+    background: #1c2420; color: #fff; padding: 11px 18px; border-radius: 99px; font-size: 14.5px;
+    max-width: 92vw; text-align: center; box-shadow: 0 6px 20px rgba(0,0,0,.3);
+  }
+</style>
+</head>
+<body>
+
+<!-- ======================= CỔNG VÀO ======================= -->
+<div id="gate">
+  <h1>🏠 Sổ Chi Tiêu Trọ</h1>
+  <p class="sub">Ghi chi tiêu chung, nợ riêng, quyết toán theo đợt.</p>
+  <div class="card">
+    <label for="gCode">Mã phòng</label>
+    <input id="gCode" autocomplete="off" placeholder="VD: 614240">
+    <label for="gName">Tên của bạn</label>
+    <input id="gName" autocomplete="off" placeholder="Tên trong phòng">
+    <label for="gPass">Mật khẩu của bạn</label>
+    <input id="gPass" type="password" autocomplete="current-password" placeholder="Mật khẩu riêng của bạn">
+    <div class="err" id="gateErr"></div>
+    <button class="big-btn" id="btnEnter">Vào phòng</button>
+    <button class="ghost-btn" id="btnForgot">Quên mật khẩu?</button>
+    <div id="resetBox" class="hidden">
+      <label for="rName">Tên của bạn trong phòng</label>
+      <input id="rName" autocomplete="off">
+      <label for="rNew">Mật khẩu mới muốn đặt</label>
+      <input id="rNew" type="password" autocomplete="new-password">
+      <button class="big-btn" id="btnResetReq" style="background:#2456a6">Gửi yêu cầu đặt lại</button>
+      <p class="ok-note" id="resetStatus"></p>
+      <p class="mut">Mật khẩu mới chỉ có hiệu lực khi <b>mọi người còn lại</b> trong phòng đồng ý. Nếu bạn vẫn nhớ mật khẩu cũ, cứ vào phòng bình thường — yêu cầu sẽ tự huỷ.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ======================= APP ======================= -->
+<div id="app" class="hidden">
+  <header class="top">
+    <span class="room">🏠 Phòng <span id="hRoom"></span></span>
+    <span class="who" id="hWho"></span>
+  </header>
+  <main>
+    <section id="tab-home"></section>
+    <section id="tab-cal" class="hidden"></section>
+    <section id="tab-periods" class="hidden"></section>
+    <section id="tab-history" class="hidden"></section>
+    <section id="tab-me" class="hidden"></section>
+  </main>
+  <div id="bigbtns">
+    <button id="btnAddExp">+ Ghi khoản chi</button>
+    <button id="btnAddPay">Ghi đã trả</button>
+  </div>
+  <nav id="tabs">
+    <button data-tab="home" class="on"><span class="ic">📊</span>Tổng quan</button>
+    <button data-tab="cal"><span class="ic">📅</span>Lịch</button>
+    <button data-tab="periods"><span class="ic">🧾</span>Đợt</button>
+    <button data-tab="history"><span class="ic">🕘</span>Lịch sử của tôi</button>
+    <button data-tab="me"><span class="ic">👤</span>Của tôi</button>
+  </nav>
+</div>
+
+<div id="modalWrap" class="hidden"><div id="modal"></div></div>
+<div id="toast" class="hidden"></div>
+
+<script>
+"use strict";
+var $ = function (s) { return document.querySelector(s); };
+var $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+  });
+}
+function fmt(n) { return Number(n || 0).toLocaleString("vi-VN") + "₫"; }
+function fmtTime(ts) {
+  var d = new Date(ts);
+  return d.toLocaleDateString("vi-VN") + " " + d.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
+}
+function todayIso() { return new Date().toISOString().slice(0, 10); }
+
+var sess = null;
+try { sess = JSON.parse(localStorage.getItem("sct_sess") || "null"); } catch (e) { sess = null; }
+var S = null;         // last getstate payload
+var curTab = "home";
+var calCursor = new Date(); calCursor.setDate(1);
+var selDay = null;
+var resetPoll = null;
+
+function api(body) {
+  return fetch("/api/action", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify(body)
+  }).then(function (r) { return r.json(); }).catch(function () {
+    return { ok: false, error: "Mất kết nối mạng. Hãy thử lại." };
+  });
+}
+function call(body) {
+  var b = {}; for (var k in body) b[k] = body[k];
+  if (sess) { b.token = sess.token; b.code = sess.code; }
+  return api(b);
+}
+var toastTimer = null;
+function toast(msg) {
+  var t = $("#toast");
+  t.textContent = msg; t.classList.remove("hidden");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { t.classList.add("hidden"); }, 3200);
+}
+
+// ---------------- helpers over state ----------------
+function memberName(id) {
+  var m = S && S.members.find(function (x) { return x.id === id; });
+  return m ? m.name : "?";
+}
+function openPeriod() {
+  if (!S) return null;
+  for (var i = S.periods.length - 1; i >= 0; i--) if (!S.periods[i].closed) return S.periods[i];
+  return null;
+}
+function periodOf(row) {
+  if (!row.periodId || !S) return null;
+  return S.periods.find(function (p) { return p.id === row.periodId; }) || null;
+}
+function workingRows() {
+  var op = openPeriod();
+  var pick = function (r) { return op ? (r.periodId === op.id || !r.periodId) : !r.periodId; };
+  return { expenses: S.expenses.filter(pick), payments: S.payments.filter(pick) };
+}
+function computeBalances(expenses, payments) {
+  var bal = {};
+  S.members.forEach(function (m) { bal[m.id] = 0; });
+  expenses.forEach(function (e) {
+    bal[e.payerId] = (bal[e.payerId] || 0) + e.amount;
+    Object.keys(e.shares || {}).forEach(function (mid) { bal[mid] = (bal[mid] || 0) - e.shares[mid]; });
+  });
+  payments.forEach(function (p) {
+    bal[p.fromId] = (bal[p.fromId] || 0) + p.amount;
+    bal[p.toId] = (bal[p.toId] || 0) - p.amount;
+  });
+  return bal;
+}
+function computeTransfers(bal) {
+  var debtors = Object.keys(bal).filter(function (id) { return bal[id] < 0; })
+    .map(function (id) { return { id: id, amt: -bal[id] }; }).sort(function (a, b) { return b.amt - a.amt; });
+  var creditors = Object.keys(bal).filter(function (id) { return bal[id] > 0; })
+    .map(function (id) { return { id: id, amt: bal[id] }; }).sort(function (a, b) { return b.amt - a.amt; });
+  var out = [], i = 0, j = 0;
+  while (i < debtors.length && j < creditors.length) {
+    var pay = Math.min(debtors[i].amt, creditors[j].amt);
+    if (pay > 0) out.push({ fromId: debtors[i].id, toId: creditors[j].id, amount: pay });
+    debtors[i].amt -= pay; creditors[j].amt -= pay;
+    if (debtors[i].amt === 0) i++;
+    if (creditors[j].amt === 0) j++;
+  }
+  return out;
+}
+function transfersHTML(transfers) {
+  if (!transfers.length) return '<p class="mut">Không ai nợ ai — đã cân bằng. 🎉</p>';
+  return transfers.map(function (t) {
+    return '<div class="transfer"><b>' + esc(memberName(t.fromId)) + '</b> trả <b>' +
+      esc(memberName(t.toId)) + '</b>: <b>' + fmt(t.amount) + "</b></div>";
+  }).join("");
+}
+function entryActionsHTML(kind, row) {
+  if (!S || row.createdBy !== S.me.id) return "";
+  var per = periodOf(row);
+  if (per && per.closed) return ' <span class="tag lock">đợt đã chốt</span>';
+  return '<span class="entry-actions">' +
+    '<button data-edit="' + kind + ":" + row.id + '">Sửa</button>' +
+    '<button class="del" data-del="' + kind + ":" + row.id + '">Xoá</button></span>';
+}
+function expenseLine(e) {
+  var who = e.kind === "personal"
+    ? esc(memberName(e.payerId)) + " trả, " + esc(memberName(e.debtorId)) + " nợ riêng"
+    : esc(memberName(e.payerId)) + " trả, chia đều cả phòng";
+  return '<div class="rowline"><div><div>🧾 ' + esc(e.desc) + '</div><div class="mut">' + who + "</div></div>" +
+    '<div style="text-align:right"><div class="amt">' + fmt(e.amount) + "</div>" + entryActionsHTML("expense", e) + "</div></div>";
+}
+function paymentLine(p) {
+  return '<div class="rowline"><div><div>💸 Đã trả</div><div class="mut">' +
+    esc(memberName(p.fromId)) + " → " + esc(memberName(p.toId)) + "</div></div>" +
+    '<div style="text-align:right"><div class="amt">' + fmt(p.amount) + "</div>" + entryActionsHTML("payment", p) + "</div></div>";
+}
+
+// ---------------- render ----------------
+function render() {
+  if (!S) return;
+  $("#hRoom").textContent = S.room.code;
+  $("#hWho").textContent = "Bạn: " + S.me.name;
+  renderHome(); renderCal(); renderPeriods(); renderHistory(); renderMe();
+  $$("nav#tabs button").forEach(function (b) { b.classList.toggle("on", b.dataset.tab === curTab); });
+  ["home", "cal", "periods", "history", "me"].forEach(function (t) {
+    $("#tab-" + t).classList.toggle("hidden", t !== curTab);
+  });
+}
+function renderHome() {
+  var rows = workingRows();
+  var bal = computeBalances(rows.expenses, rows.payments);
+  var mine = bal[S.me.id] || 0;
+  var op = openPeriod();
+  var lbl = mine > 0 ? "Bạn được nhận lại" : mine < 0 ? "Bạn cần trả" : "Bạn đã cân bằng";
+  var cls = mine > 0 ? "pos" : mine < 0 ? "neg" : "";
+  var recent = rows.expenses.concat(rows.payments).sort(function (a, b) { return b.createdAt - a.createdAt; }).slice(0, 8);
+  var html = '<div class="card"><div class="balance-big"><div class="num ' + cls + '">' + fmt(Math.abs(mine)) +
+    '</div><div class="lbl">' + lbl + (op ? ' — trong "' + esc(op.name) + '"' : " — các khoản chưa vào đợt") + "</div></div></div>";
+  html += '<div class="card"><h3 class="sec">💱 Quyết toán gợi ý — ai trả ai</h3>' + transfersHTML(computeTransfers(bal)) + "</div>";
+  html += '<div class="card"><h3 class="sec">👥 Số dư từng người</h3>' + S.members.map(function (m) {
+    var v = bal[m.id] || 0;
+    var note = v > 0 ? "được nhận " + fmt(v) : v < 0 ? "cần trả " + fmt(-v) : "cân bằng";
+    return '<div class="rowline"><span>' + esc(m.name) + (m.id === S.me.id ? " (bạn)" : "") + '</span><span class="amt">' + note + "</span></div>";
+  }).join("") + "</div>";
+  if (recent.length) {
+    html += '<div class="card"><h3 class="sec">🆕 Khoản mới nhất</h3>' + recent.map(function (r) {
+      return r.desc !== undefined ? expenseLine(r) : paymentLine(r);
+    }).join("") + "</div>";
+  }
+  $("#tab-home").innerHTML = html;
+}
+function dayTotals() {
+  var totals = {};
+  S.expenses.concat(S.payments).forEach(function (r) {
+    totals[r.date] = (totals[r.date] || 0) + r.amount;
+  });
+  return totals;
+}
+function renderCal() {
+  var y = calCursor.getFullYear(), m = calCursor.getMonth();
+  var totals = dayTotals();
+  var first = new Date(y, m, 1);
+  var startOffset = (first.getDay() + 6) % 7; // Monday first
+  var daysInMonth = new Date(y, m + 1, 0).getDate();
+  var cells = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"].map(function (d) { return '<div class="dow">' + d + "</div>"; }).join("");
+  for (var i = 0; i < startOffset; i++) cells += '<div class="cal-cell dim"></div>';
+  for (var d = 1; d <= daysInMonth; d++) {
+    var iso = y + "-" + String(m + 1).padStart(2, "0") + "-" + String(d).padStart(2, "0");
+    var t = totals[iso];
+    cells += '<div class="cal-cell' + (selDay === iso ? " sel" : "") + '" data-day="' + iso + '"><div class="d">' + d +
+      "</div>" + (t ? '<div class="t">' + Number(t).toLocaleString("vi-VN") + "₫</div>" : "") + "</div>";
+  }
+  var html = '<div class="card"><div class="cal-head"><button id="calPrev">‹</button><b>Tháng ' + (m + 1) + "/" + y +
+    '</b><button id="calNext">›</button></div><div class="cal-grid">' + cells + "</div></div>";
+  if (selDay) {
+    var es = S.expenses.filter(function (e) { return e.date === selDay; });
+    var ps = S.payments.filter(function (p) { return p.date === selDay; });
+    html += '<div class="card"><h3 class="sec">Ngày ' + esc(selDay.split("-").reverse().join("/")) + "</h3>";
+    if (!es.length && !ps.length) html += '<p class="mut">Không có khoản nào.</p>';
+    html += es.map(expenseLine).join("") + ps.map(paymentLine).join("") + "</div>";
+  } else {
+    html += '<div class="card"><p class="mut">Chạm vào một ngày để xem các khoản của ngày đó. Số dưới ngày là tổng chi + đã trả.</p></div>';
+  }
+  $("#tab-cal").innerHTML = html;
+  $("#calPrev").onclick = function () { calCursor.setMonth(calCursor.getMonth() - 1); renderCal(); };
+  $("#calNext").onclick = function () { calCursor.setMonth(calCursor.getMonth() + 1); renderCal(); };
+  $$("#tab-cal .cal-cell[data-day]").forEach(function (c) {
+    c.onclick = function () { selDay = c.dataset.day; renderCal(); };
+  });
+}
+function settlementBlock(settlement) {
+  return transfersHTML(settlement.transfers);
+}
+function renderPeriods() {
+  var html = "";
+  var op = openPeriod();
+  if (!op) {
+    html += '<div class="card"><h3 class="sec">Chưa có đợt nào đang mở</h3>' +
+      '<p class="mut">Mở đợt để gom các khoản theo đợt. Khoản ghi khi chưa có đợt sẽ tự vào đợt khi chốt.</p>' +
+      '<button class="big-btn" id="btnNewPeriod">+ Tạo đợt mới</button></div>';
+  }
+  var sorted = S.periods.slice().sort(function (a, b) { return b.createdAt - a.createdAt; });
+  sorted.forEach(function (p) {
+    var rows = p.closed
+      ? { expenses: S.expenses.filter(function (e) { return e.periodId === p.id; }), payments: S.payments.filter(function (x) { return x.periodId === p.id; }) }
+      : workingRows();
+    var total = rows.expenses.reduce(function (s, e) { return s + e.amount; }, 0);
+    html += '<div class="card"><h3 class="sec">🧾 ' + esc(p.name) + " " +
+      (p.closed ? '<span class="tag lock">🔒 đã chốt</span>' : '<span class="tag">đang mở</span>') + "</h3>" +
+      '<p class="mut">Tổng chi: <b>' + fmt(total) + "</b> · " + rows.expenses.length + " khoản chi · " + rows.payments.length + " khoản đã trả</p>" +
+      '<div style="margin-top:6px">' +
+      (p.closed ? settlementBlock(p.settlement) : settlementBlock({ transfers: computeTransfers(computeBalances(rows.expenses, rows.payments)) })) +
+      "</div>";
+    if (!p.closed) {
+      html += '<button class="big-btn" data-close-period="' + p.id + '">Chốt đợt này</button>' +
+        '<p class="mut" style="margin-top:8px">Chốt đợt sẽ gom mọi khoản chưa vào đợt, tính quyết toán và khoá cứng — không sửa lại được.</p>';
+    } else {
+      html += '<button class="ghost-btn" data-reopen-period="' + p.id + '">Đề xuất mở lại đợt</button>';
+    }
+    html += "</div>";
+  });
+  $("#tab-periods").innerHTML = html;
+  var np = $("#btnNewPeriod");
+  if (np) np.onclick = openPeriodForm;
+  $$("#tab-periods [data-close-period]").forEach(function (b) {
+    b.onclick = function () { confirmClosePeriod(b.dataset.closePeriod); };
+  });
+  $$("#tab-periods [data-reopen-period]").forEach(function (b) {
+    b.onclick = function () {
+      call({ action: "proposechange", targetType: "period", targetId: b.dataset.reopenPeriod, change: { reopen: true } })
+        .then(function (r) {
+          if (!r.ok) return toast(r.error);
+          toast(r.applied ? "Đã mở lại đợt." : "Đã gửi đề xuất mở lại — chờ mọi người đồng ý.");
+          refresh();
+        });
+    };
+  });
+}
+function renderHistory() {
+  var items = S.history.slice().reverse();
+  var html = '<div class="card"><h3 class="sec">🕘 Lịch sử của tôi</h3>';
+  if (!items.length) html += '<p class="mut">Chưa có hoạt động nào.</p>';
+  html += items.map(function (h) {
+    return '<div class="hist-item"><div class="when">' + fmtTime(h.ts) + "</div>" + esc(h.text) + "</div>";
+  }).join("") + "</div>";
+  $("#tab-history").innerHTML = html;
+}
+function voteBoxesHTML() {
+  var html = "";
+  var myId = S.me.id;
+  function box(title, text, kind, id) {
+    return '<div class="vote-box"><b>' + title + "</b><div>" + text + '</div><div class="acts">' +
+      '<button class="mini-btn solid" data-vote="' + kind + ":" + id + ':1">Đồng ý</button>' +
+      '<button class="mini-btn red" data-vote="' + kind + ":" + id + ':0">Không đồng ý</button></div></div>';
+  }
+  S.proposals.forEach(function (p) {
+    var canVote = p.requiredVoters.indexOf(myId) >= 0 && !p.votes[myId];
+    var isMine = p.requesterId === myId;
+    var what = p.targetType === "period" ? "mở lại đợt" : p.change && p.change.delete ? "xoá khoản" : "sửa khoản";
+    if (canVote) html += box("🗳 Đề xuất " + what, esc(memberName(p.requesterId)) + " đề xuất " + what + " — đã duyệt " +
+      Object.keys(p.votes).length + "/" + p.needed + " người.", "change", p.id);
+    else if (isMine) html += '<div class="vote-box"><b>Đề xuất của bạn</b><div>' + what + " — đã duyệt " +
+      Object.keys(p.votes).length + "/" + p.needed + ' người.</div><div class="acts">' +
+      '<button class="mini-btn red" data-cancel="change:' + p.id + '">Huỷ đề xuất</button></div></div>';
+  });
+  S.profileProposals.forEach(function (p) {
+    var canVote = p.requiredVoters.indexOf(myId) >= 0 && !p.votes[myId];
+    var isMine = p.requesterId === myId;
+    var det = (p.newName ? "đổi tên thành " + esc(p.newName) : "") + (p.hasPasswordChange ? (p.newName ? " và " : "") + "đổi mật khẩu" : "");
+    if (canVote) html += box("🗳 Đổi thông tin cá nhân", esc(memberName(p.requesterId)) + " muốn " + det + ".", "profile", p.id);
+    else if (isMine) html += '<div class="vote-box"><b>Đề xuất của bạn</b><div>' + det + " — đã duyệt " +
+      Object.keys(p.votes).length + "/" + p.needed + ' người.</div><div class="acts">' +
+      '<button class="mini-btn red" data-cancel="profile:' + p.id + '">Huỷ đề xuất</button></div></div>';
+  });
+  S.resets.forEach(function (r) {
+    var canVote = r.requiredVoters.indexOf(myId) >= 0 && !r.votes[myId];
+    if (canVote) html += box("🔑 Đặt lại mật khẩu", esc(r.memberName) + " xin đặt lại mật khẩu — đã duyệt " +
+      Object.keys(r.votes).length + "/" + r.needed + " người.", "reset", r.id);
+  });
+  return html;
+}
+function renderMe() {
+  var votes = voteBoxesHTML();
+  var html = "";
+  if (votes) html += '<div class="card"><h3 class="sec">🗳 Cần bạn duyệt</h3>' + votes + "</div>";
+  html += '<div class="card"><h3 class="sec">👤 Của tôi</h3>' +
+    '<div class="rowline"><span>Tên trong phòng</span><b>' + esc(S.me.name) + "</b></div>" +
+    '<div class="rowline"><span>Mã phòng</span><b>' + esc(S.room.code) + "</b></div>" +
+    "<label>Tên mới (để trống nếu không đổi)</label><input id='pfName' placeholder='" + esc(S.me.name) + "'>" +
+    "<label>Mật khẩu mới (để trống nếu không đổi)</label><input id='pfNew' type='password' autocomplete='new-password'>" +
+    "<label>Mật khẩu hiện tại (bắt buộc để xác nhận)</label><input id='pfCur' type='password' autocomplete='current-password'>" +
+    '<div class="err" id="pfErr"></div>' +
+    '<button class="big-btn" id="btnProfile">Đề xuất đổi tên / mật khẩu</button>' +
+    '<p class="mut" style="margin-top:8px">Đổi tên hay mật khẩu đều cần mọi người còn lại trong phòng đồng ý mới có hiệu lực (phòng 1 người thì áp dụng ngay).</p></div>';
+  html += '<div class="card"><h3 class="sec">👥 Mọi người trong phòng</h3>' + S.members.map(function (m) {
+    return '<div class="rowline"><span>' + esc(m.name) + (m.id === S.me.id ? " (bạn)" : "") + "</span>" +
+      (m.claimed ? "" : '<span class="tag unclaimed">chưa nhận tài khoản</span>') + "</div>";
+  }).join("") + '<button class="ghost-btn" id="btnLogout" style="color:var(--red)">Thoát khỏi phòng</button></div>';
+  $("#tab-me").innerHTML = html;
+  $("#btnProfile").onclick = submitProfile;
+  $("#btnLogout").onclick = function () {
+    call({ action: "logout" }).then(function () {
+      localStorage.removeItem("sct_sess"); sess = null; location.reload();
+    });
+  };
+  $$("#tab-me [data-vote]").forEach(function (b) {
+    b.onclick = function () {
+      var parts = b.dataset.vote.split(":");
+      var kind = parts[0], id = parts[1], approve = parts[2] === "1";
+      var actionName = kind === "change" ? "respondchange" : kind === "profile" ? "respondprofilechange" : "respondpasswordreset";
+      var body = { action: actionName, approve: approve };
+      if (kind === "reset") body.resetId = id; else body.proposalId = id;
+      call(body).then(function (r) {
+        if (!r.ok) return toast(r.error);
+        toast(r.applied ? "Đã đủ 100% — đã áp dụng." : approve ? "Đã ghi nhận đồng ý." : "Đã huỷ đề xuất.");
+        refresh();
+      });
+    };
+  });
+  $$("#tab-me [data-cancel]").forEach(function (b) {
+    b.onclick = function () {
+      var parts = b.dataset.cancel.split(":");
+      var actionName = parts[0] === "change" ? "cancelchange" : "cancelprofilechange";
+      call({ action: actionName, proposalId: parts[1] }).then(function (r) {
+        if (!r.ok) return toast(r.error);
+        toast("Đã huỷ đề xuất."); refresh();
+      });
+    };
+  });
+}
+function submitProfile() {
+  var body = {
+    action: "proposeprofilechange",
+    newName: $("#pfName").value.trim(),
+    newPassword: $("#pfNew").value,
+    currentPassword: $("#pfCur").value
+  };
+  call(body).then(function (r) {
+    if (!r.ok) { $("#pfErr").textContent = r.error; return; }
+    toast(r.applied ? "Đã đổi xong." : "Đã gửi đề xuất — chờ mọi người đồng ý.");
+    refresh();
+  });
+}
+
+// ---------------- modal ----------------
+function openModal(html) { $("#modal").innerHTML = html; $("#modalWrap").classList.remove("hidden"); }
+function closeModal() { $("#modalWrap").classList.add("hidden"); $("#modal").innerHTML = ""; }
+function modalOpen() { return !$("#modalWrap").classList.contains("hidden"); }
+$("#modalWrap").addEventListener("click", function (e) { if (e.target === this) closeModal(); });
+
+function memberOptions(excludeId, selectedId) {
+  return S.members.filter(function (m) { return m.id !== excludeId; }).map(function (m) {
+    return '<option value="' + m.id + '"' + (m.id === selectedId ? " selected" : "") + ">" + esc(m.name) + "</option>";
+  }).join("");
+}
+function expenseForm(existing) {
+  var isEdit = !!existing;
+  var kind = isEdit ? existing.kind : "shared";
+  var html = "<h2>" + (isEdit ? "Sửa khoản chi (đề xuất)" : "Ghi khoản chi") + "</h2>" +
+    '<label>Nội dung</label><input id="fDesc" placeholder="VD: Mua gạo, nước rửa chén…" value="' + (isEdit ? esc(existing.desc) : "") + '">' +
+    '<label>Số tiền (₫)</label><input id="fAmount" type="number" inputmode="numeric" min="1" placeholder="VD: 90000" value="' + (isEdit ? existing.amount : "") + '">' +
+    '<label>Ngày</label><input id="fDate" type="date" value="' + (isEdit ? existing.date : todayIso()) + '">' +
+    '<label>Loại khoản</label><div class="seg">' +
+    '<button id="segShared" class="' + (kind === "shared" ? "on" : "") + '">Mua chung</button>' +
+    '<button id="segPersonal" class="' + (kind === "personal" ? "on" : "") + '">Nợ riêng</button></div>' +
+    '<div id="debtorBox" class="' + (kind === "personal" ? "" : "hidden") + '"><label>Ai nợ khoản này</label>' +
+    '<select id="fDebtor">' + memberOptions(S.me.id, isEdit ? existing.debtorId : null) + "</select></div>" +
+    '<p class="mut" id="splitNote" style="margin-top:10px">' +
+    (kind === "shared" ? "Mua chung: bạn là người trả, tiền tự chia đều cho cả " + S.members.length + " người trong phòng." : "Nợ riêng: người được chọn nợ bạn toàn bộ số tiền.") + "</p>" +
+    '<div class="err" id="fErr"></div>' +
+    '<button class="big-btn" id="fSubmit">' + (isEdit ? "Gửi đề xuất sửa" : "Ghi khoản") + "</button>" +
+    '<button class="ghost-btn" id="fCancel">Huỷ</button>';
+  openModal(html);
+  var curKind = kind;
+  function setKind(k) {
+    curKind = k;
+    $("#segShared").classList.toggle("on", k === "shared");
+    $("#segPersonal").classList.toggle("on", k === "personal");
+    $("#debtorBox").classList.toggle("hidden", k !== "personal");
+    $("#splitNote").textContent = k === "shared"
+      ? "Mua chung: bạn là người trả, tiền tự chia đều cho cả " + S.members.length + " người trong phòng."
+      : "Nợ riêng: người được chọn nợ bạn toàn bộ số tiền.";
+  }
+  $("#segShared").onclick = function () { setKind("shared"); };
+  $("#segPersonal").onclick = function () { setKind("personal"); };
+  $("#fCancel").onclick = closeModal;
+  $("#fSubmit").onclick = function () {
+    var desc = $("#fDesc").value.trim();
+    var amount = Number($("#fAmount").value);
+    var date = $("#fDate").value || todayIso();
+    if (!desc) { $("#fErr").textContent = "Chưa nhập nội dung khoản chi."; return; }
+    if (!amount || amount <= 0) { $("#fErr").textContent = "Số tiền không hợp lệ."; return; }
+    if (isEdit) {
+      var change = { desc: desc, amount: amount, kind: curKind, date: date, debtorId: curKind === "personal" ? $("#fDebtor").value : null };
+      call({ action: "proposechange", targetType: "expense", targetId: existing.id, change: change }).then(function (r) {
+        if (!r.ok) { $("#fErr").textContent = r.error; return; }
+        closeModal(); toast(r.applied ? "Đã sửa xong." : "Đã gửi đề xuất sửa — chờ mọi người đồng ý."); refresh();
+      });
+    } else {
+      var body = { action: "addexpense", desc: desc, amount: amount, kind: curKind, date: date };
+      if (curKind === "personal") body.debtorId = $("#fDebtor").value;
+      call(body).then(function (r) {
+        if (!r.ok) { $("#fErr").textContent = r.error; return; }
+        closeModal(); toast("Đã ghi khoản chi."); refresh();
+      });
+    }
+  };
+}
+function paymentForm(existing) {
+  var isEdit = !!existing;
+  var html = "<h2>" + (isEdit ? "Sửa khoản đã trả (đề xuất)" : "Ghi đã trả") + "</h2>" +
+    '<label>Trả cho ai</label><select id="pTo">' + memberOptions(S.me.id, isEdit ? existing.toId : null) + "</select>" +
+    '<label>Số tiền (₫)</label><input id="pAmount" type="number" inputmode="numeric" min="1" placeholder="VD: 45000" value="' + (isEdit ? existing.amount : "") + '">' +
+    '<label>Ngày</label><input id="pDate" type="date" value="' + (isEdit ? existing.date : todayIso()) + '">' +
+    '<div class="err" id="pErr"></div>' +
+    '<button class="big-btn" id="pSubmit" style="background:#2456a6">' + (isEdit ? "Gửi đề xuất sửa" : "Ghi đã trả") + "</button>" +
+    '<button class="ghost-btn" id="pCancel">Huỷ</button>';
+  openModal(html);
+  $("#pCancel").onclick = closeModal;
+  $("#pSubmit").onclick = function () {
+    var amount = Number($("#pAmount").value);
+    var date = $("#pDate").value || todayIso();
+    if (!amount || amount <= 0) { $("#pErr").textContent = "Số tiền không hợp lệ."; return; }
+    if (isEdit) {
+      call({ action: "proposechange", targetType: "payment", targetId: existing.id, change: { amount: amount, toId: $("#pTo").value, date: date } }).then(function (r) {
+        if (!r.ok) { $("#pErr").textContent = r.error; return; }
+        closeModal(); toast(r.applied ? "Đã sửa xong." : "Đã gửi đề xuất sửa — chờ mọi người đồng ý."); refresh();
+      });
+    } else {
+      call({ action: "addpayment", toId: $("#pTo").value, amount: amount, date: date }).then(function (r) {
+        if (!r.ok) { $("#pErr").textContent = r.error; return; }
+        closeModal(); toast("Đã ghi đã trả."); refresh();
+      });
+    }
+  };
+}
+function openPeriodForm() {
+  openModal("<h2>Tạo đợt mới</h2><label>Tên đợt (tuỳ chọn)</label><input id='dName' placeholder='VD: Tháng 11'>" +
+    '<div class="err" id="dErr"></div><button class="big-btn" id="dSubmit">Tạo đợt</button><button class="ghost-btn" id="dCancel">Huỷ</button>');
+  $("#dCancel").onclick = closeModal;
+  $("#dSubmit").onclick = function () {
+    call({ action: "addperiod", name: $("#dName").value.trim() }).then(function (r) {
+      if (!r.ok) { $("#dErr").textContent = r.error; return; }
+      closeModal(); toast("Đã tạo đợt mới."); curTab = "periods"; refresh();
+    });
+  };
+}
+function confirmClosePeriod(periodId) {
+  var p = S.periods.find(function (x) { return x.id === periodId; });
+  openModal("<h2>Chốt đợt?</h2><p>Chốt <b>" + esc(p ? p.name : "") + "</b>: mọi khoản chưa vào đợt sẽ được gom vào, quyết toán được tính và <b>khoá cứng</b> — không sửa lại được (chỉ mở lại khi cả phòng đồng ý).</p>" +
+    '<button class="big-btn" id="cYes" style="background:var(--red)">Chốt đợt</button><button class="ghost-btn" id="cNo">Chưa chốt</button>');
+  $("#cNo").onclick = closeModal;
+  $("#cYes").onclick = function () {
+    call({ action: "closeperiod", periodId: periodId }).then(function (r) {
+      if (!r.ok) { toast(r.error); closeModal(); return; }
+      closeModal(); toast("Đã chốt đợt."); refresh();
+    });
+  };
+}
+
+// entry edit/delete delegation (home + calendar lists)
+document.addEventListener("click", function (e) {
+  var ed = e.target.closest ? e.target.closest("[data-edit]") : null;
+  var del = e.target.closest ? e.target.closest("[data-del]") : null;
+  if (ed) {
+    var parts = ed.dataset.edit.split(":");
+    var row = (parts[0] === "expense" ? S.expenses : S.payments).find(function (x) { return x.id === parts[1]; });
+    if (row) { if (parts[0] === "expense") expenseForm(row); else paymentForm(row); }
+  }
+  if (del) {
+    var p2 = del.dataset.del.split(":");
+    var row2 = (p2[0] === "expense" ? S.expenses : S.payments).find(function (x) { return x.id === p2[1]; });
+    var label = row2 && row2.desc ? '"' + row2.desc + '"' : "khoản này";
+    openModal("<h2>Xoá khoản?</h2><p>Đề xuất xoá " + esc(label) + " — cần mọi người còn lại đồng ý mới xoá thật (phòng 1 người thì xoá ngay).</p>" +
+      '<button class="big-btn" id="delYes" style="background:var(--red)">Gửi đề xuất xoá</button><button class="ghost-btn" id="delNo">Huỷ</button>');
+    $("#delNo").onclick = closeModal;
+    $("#delYes").onclick = function () {
+      call({ action: "proposechange", targetType: p2[0], targetId: p2[1], change: { delete: true } }).then(function (r) {
+        if (!r.ok) { toast(r.error); closeModal(); return; }
+        closeModal(); toast(r.applied ? "Đã xoá." : "Đã gửi đề xuất xoá — chờ mọi người đồng ý."); refresh();
+      });
+    };
+  }
+});
+
+// ---------------- app flow ----------------
+function refresh() {
+  if (!sess) return Promise.resolve();
+  return call({ action: "getstate" }).then(function (r) {
+    if (!r.ok) {
+      localStorage.removeItem("sct_sess"); sess = null;
+      $("#app").classList.add("hidden"); $("#gate").classList.remove("hidden");
+      $("#gateErr").textContent = r.error;
+      return;
+    }
+    S = r;
+    $("#gate").classList.add("hidden"); $("#app").classList.remove("hidden");
+    render();
+  });
+}
+function showApp() { refresh(); }
+
+$$("nav#tabs button").forEach(function (b) {
+  b.onclick = function () { curTab = b.dataset.tab; render(); };
+});
+$("#btnAddExp").onclick = function () { expenseForm(null); };
+$("#btnAddPay").onclick = function () { paymentForm(null); };
+
+// ---------------- gate ----------------
+(function initGate() {
+  var prefs = {};
+  try { prefs = JSON.parse(localStorage.getItem("sct_gate") || "{}"); } catch (e) { prefs = {}; }
+  if (prefs.code) $("#gCode").value = prefs.code;
+  if (prefs.name) { $("#gName").value = prefs.name; $("#rName").value = prefs.name; }
+  if (sess) showApp();
+})();
+$("#btnEnter").onclick = function () {
+  var code = $("#gCode").value.trim(), name = $("#gName").value.trim(), pass = $("#gPass").value;
+  var missing = [];
+  if (!code) missing.push("mã phòng");
+  if (!name) missing.push("tên");
+  if (!pass) missing.push("mật khẩu");
+  if (missing.length) { $("#gateErr").textContent = "Còn thiếu: " + missing.join(", ") + "."; return; }
+  $("#gateErr").textContent = "";
+  api({ action: "enterroom", code: code, name: name, password: pass }).then(function (r) {
+    if (!r.ok) { $("#gateErr").textContent = r.error; return; }
+    sess = { token: r.token, code: code };
+    localStorage.setItem("sct_sess", JSON.stringify(sess));
+    localStorage.setItem("sct_gate", JSON.stringify({ code: code, name: name }));
+    $("#gPass").value = "";
+    showApp();
+  });
+};
+$("#btnForgot").onclick = function () {
+  $("#resetBox").classList.toggle("hidden");
+  if (!$("#rName").value) $("#rName").value = $("#gName").value;
+};
+$("#btnResetReq").onclick = function () {
+  var code = $("#gCode").value.trim(), name = $("#rName").value.trim(), nw = $("#rNew").value;
+  var st = $("#resetStatus");
+  if (!code || !name || !nw) { st.textContent = "Hãy nhập đủ mã phòng, tên và mật khẩu mới."; return; }
+  api({ action: "requestpasswordreset", code: code, name: name, newPassword: nw }).then(function (r) {
+    if (!r.ok) { st.textContent = r.error; return; }
+    st.textContent = "Đã gửi yêu cầu. Đang chờ mọi người duyệt (0/" + r.needed + ")…";
+    clearInterval(resetPoll);
+    resetPoll = setInterval(function () {
+      api({ action: "getpasswordresetstatus", code: code, name: name }).then(function (s) {
+        if (s.state === "pending") st.textContent = "Đang chờ duyệt: " + s.approved + "/" + s.needed + " người đã đồng ý…";
+        else if (s.state === "applied") { st.textContent = "✅ Mật khẩu mới đã có hiệu lực — hãy vào phòng bằng mật khẩu mới."; clearInterval(resetPoll); }
+        else if (s.state === "cancelled") { st.textContent = "Yêu cầu đã bị huỷ (có người không đồng ý hoặc bạn đã vào bằng mật khẩu cũ)."; clearInterval(resetPoll); }
+      });
+    }, 3000);
+  });
+};
+
+// auto-refresh every 15s, never wiping an open form or a draft being typed
+setInterval(function () {
+  if (!sess || !S) return;
+  if (modalOpen()) return;
+  var a = document.activeElement;
+  if (a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA" || a.tagName === "SELECT")) return;
+  refresh();
+}, 15000);
+</script>
+</body>
+</html>

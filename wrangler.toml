@@ -1,0 +1,12 @@
+name = "so-chi-tieu-tro"
+main = "worker.mjs"
+compatibility_date = "2024-11-01"
+workers_dev = true
+
+# One Durable Object per room code holds that room's ledger permanently.
+[durable_objects]
+bindings = [{ name = "LEDGERS_DO", class_name = "LedgerStore" }]
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["LedgerStore"]
