@@ -562,6 +562,10 @@ function renderMe() {
   }).join("") +
   ((S.former && S.former.length) ? '<p class="mut" style="margin-top:8px">Đã rời phòng: ' + S.former.map(function (f) { return esc(f.name); }).join(", ") + "</p>" : "") +
   '<button class="ghost-btn" id="btnLogout" style="color:var(--red)">Thoát khỏi phòng</button></div>';
+  html += '<div class="card"><h3 class="sec">⬆ Update</h3>' +
+  '<p class="mut">Phiên bản app hiện tại: <b>' + esc(MY_VER) + '</b>. Khi có bản mới, app tự hiện nút ⬆ Update nổi ở cuối màn hình — bấm vào là cập nhật ngay, không cần cài lại.</p>' +
+  '<p class="mut" id="verStatus"></p>' +
+  '<button class="ghost-btn" id="btnCheckUpdate">Kiểm tra bản mới ngay</button></div>';
   $("#tab-me").innerHTML = html;
   $$("#tab-me [data-remove-member]").forEach(function (btn) {
     btn.onclick = function () { removeMemberFlow(btn.dataset.removeMember, btn.dataset.name); };
@@ -591,6 +595,19 @@ function renderMe() {
   $("#btnLogout").onclick = function () {
     call({ action: "logout" }).then(function () {
       localStorage.removeItem("sct_sess"); sess = null; location.reload();
+    });
+  };
+  if ((b = $("#btnCheckUpdate"))) b.onclick = function () {
+    var st = $("#verStatus");
+    st.textContent = "Đang kiểm tra…";
+    call({ action: "getversion" }).then(function (r) {
+      if (!r || !r.ok || !r.ver) { st.textContent = "Không kiểm tra được — có thể đang mất mạng, thử lại sau."; return; }
+      if (r.ver !== MY_VER) {
+        st.textContent = "Có bản mới! Bấm nút ⬆ Update đang hiện ở cuối màn hình để cập nhật.";
+        noteVersion(r.ver);
+      } else {
+        st.textContent = "Bạn đang ở bản mới nhất ✓";
+      }
     });
   };
   $$("#tab-me [data-vote]").forEach(function (b) {
