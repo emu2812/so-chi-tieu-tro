@@ -394,6 +394,16 @@ function render() {
   $$("#app [data-copy]").forEach(function (b) {
     b.onclick = function () { copyText(b.dataset.copy); };
   });
+  var stkT = $("#stkToggle");
+  if (stkT) stkT.onclick = function () {
+    var body = $("#stkBody"), hint = $("#stkHint");
+    var willOpen = body && body.hidden;
+    if (body) body.hidden = !willOpen;
+    if (hint) hint.style.display = willOpen ? "none" : "";
+    stkT.textContent = willOpen ? "Ẩn ▴" : "Hiện ▾";
+    try { localStorage.setItem("sct_stk_open", willOpen ? "1" : "0"); } catch (e) {}
+    if (willOpen) fillHomeQrs();
+  };
   $$("#tab-home [data-pay-open]").forEach(function (el) {
     el.onclick = function () {
       if (el.dataset.payOpen === "owner") viewOwnerPay(); else viewMemberPay(el.dataset.payOpen);
@@ -573,31 +583,46 @@ function renderMe() {
       "<label>Số tài khoản</label><input id='" + prefix + "AccNo' inputmode='numeric' autocomplete='off' value='" + esc(p.accNo || "") + "'>" +
       "<label>Số điện thoại</label><input id='" + prefix + "Phone' inputmode='tel' autocomplete='off' value='" + esc(p.phone || "") + "'>";
   }
+  function paySummary(p, hasQr) {
+    if (!p || (!p.bank && !p.accName && !p.accNo && !p.phone)) return '<p class="mut">Chưa có thông tin.</p>';
+    var bits = [];
+    if (p.bank) bits.push("🏦 " + esc(p.bank));
+    if (p.accNo) bits.push("STK " + maskNum(p.accNo, 4));
+    if (p.phone) bits.push("SĐT " + maskNum(p.phone, 3));
+    if (hasQr) bits.push("có mã QR");
+    return '<p class="mut">' + (p.accName ? esc(p.accName) + " · " : "") + bits.join(" · ") + "</p>";
+  }
   html += '<div class="card"><h3 class="sec">🏦 Số tài khoản</h3>' +
-    '<div class="rowline"><span>🏠 Số tài khoản chủ trọ</span>' +
-    ((S.room.hasOwnerQr || op.accNo) ? '<button class="mini-btn" id="btnQrOwnerView">Xem</button>' : '<span class="mut">chưa có</span>') + "</div>" +
+    '<div class="rowline"><span>🏠 Số tài khoản chủ trọ</span><span>' +
+    ((S.room.hasOwnerQr || op.accNo) ? '<button class="mini-btn" id="btnQrOwnerView">Xem</button> ' : "") +
+    (isCreator ? '<button class="mini-btn" id="btnToggleOp">✏️ Sửa</button>' : "") + "</span></div>" +
+    paySummary(op, !!S.room.hasOwnerQr) +
     (isCreator
-      ? payInputs("op", op) +
+      ? '<div id="opForm" hidden>' + payInputs("op", op) +
         '<div style="margin:6px 0"><button class="mini-btn solid" id="btnPayOwnerSave">Lưu số TK chủ trọ</button></div>' +
         '<div style="margin:6px 0"><button class="mini-btn solid" id="btnQrOwnerSet">' + (S.room.hasOwnerQr ? "Đổi ảnh QR chủ trọ" : "Chọn ảnh QR chủ trọ") + "</button>" +
-        (S.room.hasOwnerQr ? ' <button class="mini-btn red" id="btnQrOwnerDel">Xoá QR</button>' : "") + "</div>"
-      : payLinesHTML(S.room.ownerPay) + '<p class="mut">Số tài khoản chủ trọ do ' + esc(memberName(S.room.creatorId)) + " (người tạo phòng) đặt.</p>") +
-    '<div class="rowline" style="margin-top:12px"><span>👤 Số tài khoản của tôi</span>' +
-    ((meMember.hasQr || mp.accNo) ? '<button class="mini-btn" id="btnQrMineView">Xem</button>' : '<span class="mut">chưa có</span>') + "</div>" +
-    payInputs("my", mp) +
+        (S.room.hasOwnerQr ? ' <button class="mini-btn red" id="btnQrOwnerDel">Xoá QR</button>' : "") + "</div></div>"
+      : '<p class="mut">Chỉ ' + esc(memberName(S.room.creatorId)) + " (người lập phòng) sửa được thông tin này.</p>") +
+    '<div class="rowline" style="margin-top:12px"><span>👤 Số tài khoản của tôi</span><span>' +
+    ((meMember.hasQr || mp.accNo) ? '<button class="mini-btn" id="btnQrMineView">Xem</button> ' : "") +
+    '<button class="mini-btn" id="btnToggleMy">✏️ Sửa</button></span></div>' +
+    paySummary(mp, !!meMember.hasQr) +
+    '<div id="myForm" hidden>' + payInputs("my", mp) +
     '<div style="margin:6px 0"><button class="mini-btn solid" id="btnPayMineSave">Lưu số TK của tôi</button></div>' +
     '<div style="margin-top:6px"><button class="mini-btn solid" id="btnQrMineSet">' + (meMember.hasQr ? "Đổi ảnh QR của tôi" : "Chọn ảnh QR của tôi") + "</button>" +
-    (meMember.hasQr ? ' <button class="mini-btn red" id="btnQrMineDel">Xoá QR</button>' : "") + "</div>" +
-    '<p class="mut" style="margin-top:8px">Điền tên chủ tài khoản, số tài khoản, số điện thoại và tải ảnh mã QR lên — mọi người trong phòng sẽ thấy ở mục Số tài khoản ngay trang chủ để chuyển tiền cho bạn. Ảnh QR được thu nhỏ trước khi tải.</p></div>';
+    (meMember.hasQr ? ' <button class="mini-btn red" id="btnQrMineDel">Xoá QR</button>' : "") + "</div></div>" +
+    '<p class="mut" style="margin-top:8px">Bấm ✏️ Sửa để điền thông tin và tải ảnh mã QR — mọi người thấy ở trang chủ khi cần chuyển tiền cho bạn.</p></div>';
   html += '<div class="card"><h3 class="sec">👤 Của tôi</h3>' +
     '<div class="rowline"><span>Tên trong phòng</span><b>' + esc(S.me.name) + "</b></div>" +
     '<div class="rowline"><span>Mã phòng</span><b>' + esc(S.room.code) + "</b></div>" +
+    '<div style="margin-top:8px"><button class="mini-btn" id="btnTogglePf">✏️ Đổi tên / mật khẩu</button></div>' +
+    '<div id="pfForm" hidden>' +
     "<label>Tên mới (để trống nếu không đổi)</label><input id='pfName' placeholder='" + esc(S.me.name) + "'>" +
     "<label>Mật khẩu mới (để trống nếu không đổi)</label><input id='pfNew' type='password' autocomplete='new-password'>" +
     "<label>Mật khẩu hiện tại (bắt buộc để xác nhận)</label><input id='pfCur' type='password' autocomplete='current-password'>" +
     '<div class="err" id="pfErr"></div>' +
     '<button class="big-btn" id="btnProfile">Đề xuất đổi tên / mật khẩu</button>' +
-    '<p class="mut" style="margin-top:8px">Đổi tên hay mật khẩu đều cần mọi người còn lại trong phòng đồng ý mới có hiệu lực (phòng 1 người thì áp dụng ngay).</p></div>';
+    '<p class="mut" style="margin-top:8px">Đổi tên hay mật khẩu đều cần mọi người còn lại trong phòng đồng ý mới có hiệu lực (phòng 1 người thì áp dụng ngay).</p></div></div>';
   html += '<div class="card"><h3 class="sec">👥 Mọi người trong phòng</h3>' + S.members.map(function (m) {
     return '<div class="rowline"><span>' + esc(m.name) + (m.id === S.me.id ? " (bạn)" : "") + "</span>" +
       '<span>' + ((m.hasQr || (m.pay && m.pay.accNo)) ? '<button class="mini-btn" data-pay-member="' + m.id + '">🏦 Số TK</button> ' : "") +
@@ -636,6 +661,10 @@ function renderMe() {
     });
   };
   $("#btnProfile").onclick = submitProfile;
+  [["btnToggleOp", "opForm"], ["btnToggleMy", "myForm"], ["btnTogglePf", "pfForm"]].forEach(function (pair) {
+    var tb = $("#" + pair[0]);
+    if (tb) tb.onclick = function () { var f = $("#" + pair[1]); if (f) f.hidden = !f.hidden; };
+  });
   $("#btnLogout").onclick = function () {
     call({ action: "logout" }).then(function () {
       localStorage.removeItem("sct_sess"); sess = null; location.reload();
@@ -842,8 +871,13 @@ function homeQrHTML() {
     if (m.id !== S.me.id) blocks += payBlockHTML(m.name, m.pay, !!m.hasQr, "m:" + m.id, m.qrVer || 0);
   });
   blocks += payBlockHTML("🏠 Số tài khoản chủ trọ", S.room.ownerPay, !!S.room.hasOwnerQr, "owner", S.room.ownerQrVer || 0);
-  return '<div class="card"><h3 class="sec">🏦 Số tài khoản</h3>' + blocks +
-    '<p class="mut" style="margin-top:8px">Số tài khoản và số điện thoại được che bớt cho gọn và riêng tư — bấm vào từng người để xem đầy đủ. Cập nhật ở tab Của tôi.</p></div>';
+  var open = false;
+  try { open = localStorage.getItem("sct_stk_open") === "1"; } catch (e) {}
+  return '<div class="card"><div class="rowline"><span style="font-weight:700;font-size:16px">🏦 Số tài khoản &amp; mã QR</span>' +
+    '<button class="mini-btn" id="stkToggle">' + (open ? "Ẩn ▴" : "Hiện ▾") + '</button></div>' +
+    '<div id="stkBody"' + (open ? "" : " hidden") + '>' + blocks +
+    '<p class="mut" style="margin-top:8px">Bấm vào từng người để xem đầy đủ. Cập nhật ở tab Của tôi.</p></div>' +
+    (open ? "" : '<p class="mut" id="stkHint">Đang thu gọn cho đỡ chiếm chỗ — cần chuyển tiền thì bấm 🏦 Trả tiền ở thẻ quyết toán phía trên, hoặc bấm Hiện để xem QR của mọi người.</p>') + "</div>";
 }
 function bindQrZoom(img, key) {
   img.onclick = function () {
