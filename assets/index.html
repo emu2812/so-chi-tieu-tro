@@ -71,11 +71,13 @@
   .transfer b { color: var(--green-d); }
   .qr-img { display: block; width: 100%; max-width: 320px; margin: 10px auto; background: #fff; border: 1px solid var(--line); border-radius: 12px; }
   .qr-btn { margin-left: 8px; }
-  .payblock { padding: 10px 0; border-bottom: 1px dashed var(--line); }
+  .payblock { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-bottom: 1px dashed var(--line); }
   .payblock:last-of-type { border-bottom: none; }
-  .payblock .nm { font-weight: 700; font-size: 15px; margin-bottom: 4px; }
-  .payblock img { display: block; width: 100%; max-width: 175px; margin: 8px auto 2px; aspect-ratio: 1; object-fit: contain; background: #fff; border: 1px solid var(--line); border-radius: 10px; }
-  .payblock .none { font-size: 13px; color: #8a97a5; padding: 10px 4px; text-align: center; border: 1px dashed var(--line); border-radius: 10px; margin-top: 6px; }
+  .payblock .nm { font-weight: 700; font-size: 15px; margin-bottom: 2px; }
+  .payblock img { width: 76px; height: 76px; flex: none; object-fit: contain; background: #fff; border: 1px solid var(--line); border-radius: 10px; }
+  .payblock .none { width: 76px; height: 76px; flex: none; font-size: 11.5px; color: #8a97a5; display: flex; align-items: center; justify-content: center; text-align: center; border: 1px dashed var(--line); border-radius: 10px; }
+  .payblock .pinfo { min-width: 0; flex: 1; cursor: pointer; }
+  .payblock .pl { font-size: 13.5px; padding: 1px 0; word-break: break-word; }
   h3.sec { font-size: 15.5px; font-weight: 700; letter-spacing: .1px; margin: 4px 0 8px; }
   .tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: #eef4f1; color: var(--green-d); vertical-align: 2px; }
   .tag.lock { background: #f3e8d2; color: var(--amber); }
@@ -348,6 +350,11 @@ function render() {
   $$("#app [data-copy]").forEach(function (b) {
     b.onclick = function () { copyText(b.dataset.copy); };
   });
+  $$("#tab-home [data-pay-open]").forEach(function (el) {
+    el.onclick = function () {
+      if (el.dataset.payOpen === "owner") viewOwnerPay(); else viewMemberPay(el.dataset.payOpen);
+    };
+  });
   fillHomeQrs();
   $$("nav#tabs button").forEach(function (b) { b.classList.toggle("on", b.dataset.tab === curTab); });
   ["home", "cal", "periods", "history", "me"].forEach(function (t) {
@@ -517,7 +524,8 @@ function renderMe() {
   var op = S.room.ownerPay || {};
   var mp = meMember.pay || {};
   function payInputs(prefix, p) {
-    return "<label>Tên chủ tài khoản</label><input id='" + prefix + "AccName' autocomplete='off' value='" + esc(p.accName || "") + "'>" +
+    return "<label>Tên ngân hàng / app</label><input id='" + prefix + "Bank' autocomplete='off' placeholder='VD: Vietcombank, MB Bank, MoMo' value='" + esc(p.bank || "") + "'>" +
+      "<label>Tên chủ tài khoản</label><input id='" + prefix + "AccName' autocomplete='off' value='" + esc(p.accName || "") + "'>" +
       "<label>Số tài khoản</label><input id='" + prefix + "AccNo' inputmode='numeric' autocomplete='off' value='" + esc(p.accNo || "") + "'>" +
       "<label>Số điện thoại</label><input id='" + prefix + "Phone' inputmode='tel' autocomplete='off' value='" + esc(p.phone || "") + "'>";
   }
@@ -566,14 +574,14 @@ function renderMe() {
   if ((b = $("#btnQrMineSet"))) b.onclick = function () { uploadQr("setmyqr"); };
   if ((b = $("#btnQrMineDel"))) b.onclick = function () { removeQr("setmyqr"); };
   if ((b = $("#btnPayMineSave"))) b.onclick = function () {
-    call({ action: "setmypay", accName: $("#myAccName").value, accNo: $("#myAccNo").value, phone: $("#myPhone").value }).then(function (r) {
+    call({ action: "setmypay", bank: $("#myBank").value, accName: $("#myAccName").value, accNo: $("#myAccNo").value, phone: $("#myPhone").value }).then(function (r) {
       if (!r.ok) return toast(r.error);
       toast("Đã lưu số tài khoản của bạn.");
       refresh();
     });
   };
   if ((b = $("#btnPayOwnerSave"))) b.onclick = function () {
-    call({ action: "setownerpay", accName: $("#opAccName").value, accNo: $("#opAccNo").value, phone: $("#opPhone").value }).then(function (r) {
+    call({ action: "setownerpay", bank: $("#opBank").value, accName: $("#opAccName").value, accNo: $("#opAccNo").value, phone: $("#opPhone").value }).then(function (r) {
       if (!r.ok) return toast(r.error);
       toast("Đã lưu số tài khoản chủ trọ.");
       refresh();
@@ -671,9 +679,15 @@ function copyText(t) {
     navigator.clipboard.writeText(t).then(function () { toast("Đã chép: " + t); }, function () { toast(t); });
   } else toast(t);
 }
+function maskNum(s, keep) {
+  s = String(s || "");
+  if (s.length <= keep) return s;
+  return "*".repeat(Math.min(s.length - keep, 8)) + s.slice(-keep);
+}
 function payLinesHTML(pay) {
-  if (!pay || (!pay.accName && !pay.accNo && !pay.phone)) return '<p class="mut">Chưa có thông tin số tài khoản.</p>';
+  if (!pay || (!pay.bank && !pay.accName && !pay.accNo && !pay.phone)) return '<p class="mut">Chưa có thông tin số tài khoản.</p>';
   var h = "";
+  if (pay.bank) h += '<div class="rowline"><span>Ngân hàng / app</span><b>' + esc(pay.bank) + "</b></div>";
   if (pay.accName) h += '<div class="rowline"><span>Tên chủ tài khoản</span><b>' + esc(pay.accName) + "</b></div>";
   if (pay.accNo) h += '<div class="rowline"><span>Số tài khoản</span><span><b>' + esc(pay.accNo) + '</b> <button class="mini-btn" data-copy="' + esc(pay.accNo) + '">Chép</button></span></div>';
   if (pay.phone) h += '<div class="rowline"><span>Số điện thoại</span><span><b>' + esc(pay.phone) + '</b> <button class="mini-btn" data-copy="' + esc(pay.phone) + '">Chép</button></span></div>';
@@ -740,10 +754,23 @@ function removeQr(actionName) {
 // fetched once per version and cached for the session.
 var qrCache = {}; // "m:<memberId>" | "owner" -> { ver, image }
 function payBlockHTML(label, pay, hasQr, key, ver) {
-  var h = '<div class="payblock"><div class="nm">' + esc(label) + "</div>" + payLinesHTML(pay);
-  if (hasQr) h += '<img data-qr-key="' + key + '" data-qr-ver="' + ver + '" data-qr-title="' + esc(label) + '" alt="Mã QR">';
-  else h += '<div class="none">chưa có mã QR</div>';
-  return h + "</div>";
+  var img = hasQr
+    ? '<img data-qr-key="' + key + '" data-qr-ver="' + ver + '" data-qr-title="' + esc(label) + '" alt="Mã QR">'
+    : '<div class="none">chưa có mã QR</div>';
+  var lines = "";
+  if (pay && (pay.bank || pay.accName || pay.accNo || pay.phone)) {
+    if (pay.accName) lines += '<div class="pl">' + esc(pay.accName) + "</div>";
+    var bits = [];
+    if (pay.bank) bits.push("🏦 " + esc(pay.bank));
+    if (pay.accNo) bits.push("STK " + maskNum(pay.accNo, 4));
+    if (pay.phone) bits.push("SĐT " + maskNum(pay.phone, 3));
+    if (bits.length) lines += '<div class="pl mut">' + bits.join(" · ") + "</div>";
+  } else {
+    lines = '<div class="pl mut">Chưa có thông tin số tài khoản.</div>';
+  }
+  var open = key === "owner" ? "owner" : key.slice(2);
+  return '<div class="payblock">' + img + '<div class="pinfo" data-pay-open="' + open + '"><div class="nm">' + esc(label) + "</div>" + lines +
+    '<div class="pl mut">Bấm để xem đầy đủ ›</div></div></div>';
 }
 function homeQrHTML() {
   var blocks = "";
@@ -755,7 +782,7 @@ function homeQrHTML() {
   });
   blocks += payBlockHTML("🏠 Số tài khoản chủ trọ", S.room.ownerPay, !!S.room.hasOwnerQr, "owner", S.room.ownerQrVer || 0);
   return '<div class="card"><h3 class="sec">🏦 Số tài khoản</h3>' + blocks +
-    '<p class="mut" style="margin-top:8px">Bấm vào mã QR để mở to cho dễ quét. Cập nhật thông tin ở tab Của tôi.</p></div>';
+    '<p class="mut" style="margin-top:8px">Số tài khoản và số điện thoại được che bớt cho gọn và riêng tư — bấm vào từng người để xem đầy đủ. Cập nhật ở tab Của tôi.</p></div>';
 }
 function bindQrZoom(img, key) {
   img.onclick = function () {

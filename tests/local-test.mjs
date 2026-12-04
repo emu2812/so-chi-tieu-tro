@@ -437,19 +437,21 @@ async function makeRoom(code, names) {
   const gotOwner = await act({ action: 'getownerqr', token: tk.Ban });
   assert(gotOwner.ok && gotOwner.image === IMG, 'qr: any member fetches the landlord QR');
 
-  const pay1 = await act({ action: 'setmypay', token: tk.Ban, accName: '  Nguyen Van Ban ', accNo: '0123 456 789', phone: '0901 234 567' });
+  const pay1 = await act({ action: 'setmypay', token: tk.Ban, bank: ' MB Bank ', accName: '  Nguyen Van Ban ', accNo: '0123 456 789', phone: '0901 234 567' });
   assert(pay1.ok, 'pay: member saves bank details');
   const stp = await state(tk.Chu);
   const banPay = stp.members.find((m) => m.id === banId).pay;
   assert(banPay && banPay.accName === 'Nguyen Van Ban', 'pay: holder name trimmed and in state');
+  assert(banPay.bank === 'MB Bank', 'pay: bank/app name saved and trimmed');
   assert(banPay.accNo === '0123456789', 'pay: account number stored digits-only');
   assert(banPay.phone === '0901234567', 'pay: phone stored digits-only');
   const ownerDeny = await act({ action: 'setownerpay', token: tk.Ban, accName: 'X', accNo: '1', phone: '' });
   assert(!ownerDeny.ok && /người lập phòng/.test(ownerDeny.error), 'pay: non-creator cannot set landlord details');
-  const ownerOk = await act({ action: 'setownerpay', token: tk.Chu, accName: 'Chu Tro', accNo: '999888777', phone: '0912000111' });
+  const ownerOk = await act({ action: 'setownerpay', token: tk.Chu, bank: 'Vietcombank', accName: 'Chu Tro', accNo: '999888777', phone: '0912000111' });
   assert(ownerOk.ok, 'pay: creator sets landlord details');
   const stp2 = await state(tk.Ban);
   assert(stp2.room.ownerPay && stp2.room.ownerPay.accNo === '999888777', 'pay: landlord details visible to the room in state');
+  assert(stp2.room.ownerPay.bank === 'Vietcombank', 'pay: landlord bank/app name saved');
 
   const gv = await act({ action: 'getversion', token: tk.Chu });
   assert(gv.ok && typeof gv.ver === 'string' && gv.ver.length >= 8, 'ver: getversion returns the page version');
