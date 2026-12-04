@@ -66,9 +66,18 @@
   .rowline { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 9px 0; border-bottom: 1px solid var(--line); }
   .rowline:last-child { border-bottom: none; }
   .rowline .amt { font-weight: 700; white-space: nowrap; }
-  .transfer { font-size: 15px; padding: 8px 0; border-bottom: 1px dashed var(--line); }
-  .transfer:last-child { border-bottom: none; }
-  .transfer b { color: var(--green-d); }
+  .transfer { border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; margin-bottom: 10px; background: #fbfdfc; }
+  .transfer:last-child { margin-bottom: 0; }
+  .trow { display: flex; align-items: center; gap: 8px; }
+  .avatar { width: 34px; height: 34px; border-radius: 50%; color: #fff; font-weight: 700; font-size: 13px; display: inline-flex; align-items: center; justify-content: center; flex: none; letter-spacing: .3px; }
+  .twho { flex: 1; min-width: 0; font-size: 14.5px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .tarrow { color: var(--mut); font-size: 13px; }
+  .tamt { font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .tbtns { margin-top: 9px; display: flex; gap: 8px; flex-wrap: wrap; }
+  .mini-btn.pay-ok { background: #e7f6ee; color: #137a44; font-weight: 700; }
+  .amt, .num, .cal-cell .t { font-variant-numeric: tabular-nums; }
+  .amt.pos { color: #1e9e57; }
+  .amt.neg { color: #d64545; }
   .qr-img { display: block; width: 100%; max-width: 320px; margin: 10px auto; background: #fff; border: 1px solid var(--line); border-radius: 12px; }
   .qr-btn { margin-left: 8px; }
   .payblock { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-bottom: 1px dashed var(--line); }
@@ -307,15 +316,44 @@ function computeTransfers(bal) {
   }
   return out;
 }
-function transfersHTML(transfers) {
+function memberColor(id) {
+  var cols = ["#2e7d32", "#2456a6", "#8e44ad", "#c2185b", "#ef6c00", "#00838f", "#5d4037", "#455a64"];
+  var h = 0;
+  for (var k = 0; k < id.length; k++) h = (h * 31 + id.charCodeAt(k)) >>> 0;
+  return cols[h % cols.length];
+}
+function avatarHTML(id) {
+  var parts = memberName(id).trim().split(/\s+/);
+  var ini = (parts[0] ? parts[0][0] : "?") + (parts.length > 1 ? (parts[parts.length - 1][0] || "") : "");
+  return '<span class="avatar" style="background:' + memberColor(id) + '">' + esc(ini.toUpperCase()) + "</span>";
+}
+function transfersHTML(transfers, live) {
   if (!transfers.length) return '<p class="mut">Không ai nợ ai — đã cân bằng. 🎉</p>';
   return transfers.map(function (t) {
+    var mine = !!S && t.fromId === S.me.id;
     var payee = S ? S.members.find(function (x) { return x.id === t.toId; }) : null;
-    var qr = payee && (payee.hasQr || (payee.pay && payee.pay.accNo))
-      ? '<button class="mini-btn qr-btn" data-pay-member="' + t.toId + '">🏦 Số TK người nhận</button>' : "";
-    return '<div class="transfer"><b>' + esc(memberName(t.fromId)) + '</b> trả <b>' +
-      esc(memberName(t.toId)) + '</b>: <b>' + fmt(t.amount) + "</b>" + qr + "</div>";
+    var hasPay = payee && (payee.hasQr || (payee.pay && payee.pay.accNo));
+    var btns = "";
+    if (hasPay) btns += '<button class="mini-btn qr-btn" data-pay-member="' + t.toId + '">' + (mine ? "🏦 Trả tiền" : "🏦 Số TK người nhận") + "</button>";
+    if (live && mine) btns += '<button class="mini-btn pay-ok" data-pay-done="' + t.toId + ":" + t.amount + '">✓ Đã trả xong</button>';
+    return '<div class="transfer"><div class="trow">' + avatarHTML(t.fromId) +
+      '<div class="twho"><b>' + esc(memberName(t.fromId)) + '</b><span class="tarrow">trả cho</span><b>' + esc(memberName(t.toId)) + '</b></div>' +
+      '<div class="tamt">' + fmt(t.amount) + "</div></div>" +
+      (btns ? '<div class="tbtns">' + btns + "</div>" : "") + "</div>";
   }).join("");
+}
+function confirmPayDone(toId, amount) {
+  openModal('<h3 class="sec">✓ Xác nhận đã trả</h3><p>Bạn đã trả <b>' + esc(memberName(toId)) + "</b> số tiền <b>" + fmt(amount) + '</b> rồi đúng không? Khoản trả này sẽ được ghi vào sổ ngay.</p>' +
+    '<button class="big-btn" id="pdYes">Đúng, ghi đã trả</button><button class="ghost-btn" id="pdNo">Chưa</button>');
+  $("#pdNo").onclick = closeModal;
+  $("#pdYes").onclick = function () {
+    call({ action: "addpayment", toId: toId, amount: amount, date: todayIso() }).then(function (r) {
+      if (!r.ok) return toast(r.error);
+      closeModal();
+      toast("Đã ghi bạn đã trả " + memberName(toId) + " " + fmt(amount) + ".");
+      refresh();
+    });
+  };
 }
 function entryActionsHTML(kind, row) {
   if (!S || row.createdBy !== S.me.id) return "";
@@ -344,6 +382,12 @@ function render() {
   $("#hRoom").textContent = S.room.code;
   $("#hWho").textContent = "Bạn: " + S.me.name;
   renderHome(); renderCal(); renderPeriods(); renderHistory(); renderMe();
+  $$("#app [data-pay-done]").forEach(function (b) {
+    b.onclick = function () {
+      var parts = b.dataset.payDone.split(":");
+      confirmPayDone(parts[0], Number(parts[1]));
+    };
+  });
   $$("#app [data-pay-member]").forEach(function (b) {
     b.onclick = function () { viewMemberPay(b.dataset.payMember); };
   });
@@ -371,13 +415,13 @@ function renderHome() {
   var recent = rows.expenses.concat(rows.payments).sort(function (a, b) { return b.createdAt - a.createdAt; }).slice(0, 8);
   var html = '<div class="card hero"><div class="balance-big"><div class="num ' + cls + '">' + fmt(Math.abs(mine)) +
     '</div><div class="lbl">' + lbl + (op ? ' — trong "' + esc(op.name) + '"' : " — các khoản chưa vào đợt") + "</div></div></div>";
-  html += homeQrHTML();
-  html += '<div class="card"><h3 class="sec">💱 Quyết toán gợi ý — ai trả ai</h3>' + transfersHTML(computeTransfers(bal)) + "</div>";
+  html += '<div class="card"><h3 class="sec">💱 Ai trả ai — quyết toán</h3>' + transfersHTML(computeTransfers(bal), true) + "</div>";
   html += '<div class="card"><h3 class="sec">👥 Số dư từng người</h3>' + S.members.map(function (m) {
     var v = bal[m.id] || 0;
     var note = v > 0 ? "được nhận " + fmt(v) : v < 0 ? "cần trả " + fmt(-v) : "cân bằng";
-    return '<div class="rowline"><span>' + esc(m.name) + (m.id === S.me.id ? " (bạn)" : "") + '</span><span class="amt">' + note + "</span></div>";
+    return '<div class="rowline"><span>' + esc(m.name) + (m.id === S.me.id ? " (bạn)" : "") + '</span><span class="amt ' + (v > 0 ? "pos" : v < 0 ? "neg" : "") + '">' + note + "</span></div>";
   }).join("") + "</div>";
+  html += homeQrHTML();
   if (recent.length) {
     html += '<div class="card"><h3 class="sec">🆕 Khoản mới nhất</h3>' + recent.map(function (r) {
       return r.desc !== undefined ? expenseLine(r) : paymentLine(r);
