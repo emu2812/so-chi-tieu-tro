@@ -386,7 +386,49 @@ async function makeRoom(code, names) {
 }
 
 // ===========================================================================
-// 10. Page serving: GET / returns the embedded page with no-store
+// 10. Payment QR codes: personal QR per member + landlord QR by the creator
+// ===========================================================================
+{
+  const tk = await makeRoom('tro-qr', ['Chu', 'Ban']);
+  const st0 = await state(tk.Chu);
+  const chuId = st0.me.id;
+  const banId = st0.members.find((m) => m.name === 'Ban').id;
+  assert(st0.room.creatorId === chuId, 'qr: creator is the first member');
+  assert(st0.room.hasOwnerQr === false && st0.members.every((m) => !m.hasQr), 'qr: no QRs at first');
+
+  const IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+  const set1 = await act({ action: 'setmyqr', token: tk.Ban, image: IMG });
+  assert(set1.ok, 'qr: member sets own QR');
+  const st1 = await state(tk.Chu);
+  assert(st1.members.find((m) => m.id === banId).hasQr === true, 'qr: state flags the member QR without carrying the image');
+  assert(!JSON.stringify(st1).includes('base64'), 'qr: state payload never embeds image data');
+  const got = await act({ action: 'getqr', token: tk.Chu, memberId: banId });
+  assert(got.ok && got.image === IMG && got.name === 'Ban', 'qr: another member fetches the QR on demand');
+
+  const badImg = await act({ action: 'setmyqr', token: tk.Ban, image: 'https://evil.example/qr.png' });
+  assert(!badImg.ok, 'qr: non-data-URL image rejected');
+  const bigImg = await act({ action: 'setmyqr', token: tk.Ban, image: 'data:image/png;base64,' + 'A'.repeat(400001) });
+  assert(!bigImg.ok, 'qr: oversized image rejected');
+
+  const notCreator = await act({ action: 'setownerqr', token: tk.Ban, image: IMG });
+  assert(!notCreator.ok && /người tạo phòng/.test(notCreator.error), 'qr: non-creator cannot set the landlord QR');
+  const byCreator = await act({ action: 'setownerqr', token: tk.Chu, image: IMG });
+  assert(byCreator.ok, 'qr: creator sets the landlord QR');
+  const st2 = await state(tk.Ban);
+  assert(st2.room.hasOwnerQr === true, 'qr: state flags the landlord QR');
+  const gotOwner = await act({ action: 'getownerqr', token: tk.Ban });
+  assert(gotOwner.ok && gotOwner.image === IMG, 'qr: any member fetches the landlord QR');
+
+  const del = await act({ action: 'setmyqr', token: tk.Ban, image: '' });
+  assert(del.ok, 'qr: empty image clears my QR');
+  const got2 = await act({ action: 'getqr', token: tk.Chu, memberId: banId });
+  assert(got2.ok && got2.image === null, 'qr: cleared QR reads back as none');
+  const delOwner = await act({ action: 'setownerqr', token: tk.Chu, image: '' });
+  assert(delOwner.ok, 'qr: creator clears the landlord QR');
+}
+
+// ===========================================================================
+// 11. Page serving: GET / returns the embedded page with no-store
 // ===========================================================================
 {
   const req = new Request('https://test/', { method: 'GET' });

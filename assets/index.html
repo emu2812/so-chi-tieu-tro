@@ -63,6 +63,8 @@
   .transfer { font-size: 15px; padding: 8px 0; border-bottom: 1px dashed var(--line); }
   .transfer:last-child { border-bottom: none; }
   .transfer b { color: var(--green-d); }
+  .qr-img { display: block; width: 100%; max-width: 320px; margin: 10px auto; background: #fff; border: 1px solid var(--line); border-radius: 12px; }
+  .qr-btn { margin-left: 8px; }
   h3.sec { font-size: 15px; margin: 4px 0 6px; }
   .tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: #eef4f1; color: var(--green-d); vertical-align: 2px; }
   .tag.lock { background: #f3e8d2; color: var(--amber); }
@@ -184,6 +186,7 @@
 
 <div id="modalWrap" class="hidden"><div id="modal"></div></div>
 <div id="toast" class="hidden"></div>
+<input type="file" id="qrFile" accept="image/*" class="hidden">
 
 <script>
 "use strict";
@@ -280,8 +283,11 @@ function computeTransfers(bal) {
 function transfersHTML(transfers) {
   if (!transfers.length) return '<p class="mut">Không ai nợ ai — đã cân bằng. 🎉</p>';
   return transfers.map(function (t) {
+    var payee = S ? S.members.find(function (x) { return x.id === t.toId; }) : null;
+    var qr = payee && payee.hasQr
+      ? '<button class="mini-btn qr-btn" data-qr-member="' + t.toId + '">📷 QR người nhận</button>' : "";
     return '<div class="transfer"><b>' + esc(memberName(t.fromId)) + '</b> trả <b>' +
-      esc(memberName(t.toId)) + '</b>: <b>' + fmt(t.amount) + "</b></div>";
+      esc(memberName(t.toId)) + '</b>: <b>' + fmt(t.amount) + "</b>" + qr + "</div>";
   }).join("");
 }
 function entryActionsHTML(kind, row) {
@@ -311,6 +317,9 @@ function render() {
   $("#hRoom").textContent = S.room.code;
   $("#hWho").textContent = "Bạn: " + S.me.name;
   renderHome(); renderCal(); renderPeriods(); renderHistory(); renderMe();
+  $$("#app [data-qr-member]").forEach(function (b) {
+    b.onclick = function () { viewMemberQr(b.dataset.qrMember); };
+  });
   $$("nav#tabs button").forEach(function (b) { b.classList.toggle("on", b.dataset.tab === curTab); });
   ["home", "cal", "periods", "history", "me"].forEach(function (t) {
     $("#tab-" + t).classList.toggle("hidden", t !== curTab);
@@ -473,6 +482,20 @@ function renderMe() {
   var votes = voteBoxesHTML();
   var html = "";
   if (votes) html += '<div class="card"><h3 class="sec">🗳 Cần bạn duyệt</h3>' + votes + "</div>";
+  var meMember = S.members.find(function (x) { return x.id === S.me.id; }) || {};
+  var isCreator = S.room.creatorId === S.me.id;
+  html += '<div class="card"><h3 class="sec">💳 Mã QR nhận tiền</h3>' +
+    '<div class="rowline"><span>🏠 QR chủ trọ</span><span>' +
+    (S.room.hasOwnerQr ? '<button class="mini-btn" id="btnQrOwnerView">Xem QR</button>' : '<span class="mut">chưa có</span>') + "</span></div>" +
+    (isCreator
+      ? '<div style="margin:6px 0"><button class="mini-btn solid" id="btnQrOwnerSet">' + (S.room.hasOwnerQr ? "Đổi ảnh QR chủ trọ" : "Chọn ảnh QR chủ trọ") + "</button>" +
+        (S.room.hasOwnerQr ? ' <button class="mini-btn red" id="btnQrOwnerDel">Xoá</button>' : "") + "</div>"
+      : '<p class="mut">QR chủ trọ do ' + esc(memberName(S.room.creatorId)) + " (người tạo phòng) đặt.</p>") +
+    '<div class="rowline"><span>👤 QR của tôi</span><span>' +
+    (meMember.hasQr ? '<button class="mini-btn" id="btnQrMineView">Xem QR</button>' : '<span class="mut">chưa có</span>') + "</span></div>" +
+    '<div style="margin-top:6px"><button class="mini-btn solid" id="btnQrMineSet">' + (meMember.hasQr ? "Đổi ảnh QR của tôi" : "Chọn ảnh QR của tôi") + "</button>" +
+    (meMember.hasQr ? ' <button class="mini-btn red" id="btnQrMineDel">Xoá</button>' : "") + "</div>" +
+    '<p class="mut" style="margin-top:8px">Tải ảnh mã QR ngân hàng / ví của bạn lên để khi quyết toán, người cần trả tiền cho bạn bấm mở QR và quét ngay. Ảnh được thu nhỏ trước khi tải.</p></div>';
   html += '<div class="card"><h3 class="sec">👤 Của tôi</h3>' +
     '<div class="rowline"><span>Tên trong phòng</span><b>' + esc(S.me.name) + "</b></div>" +
     '<div class="rowline"><span>Mã phòng</span><b>' + esc(S.room.code) + "</b></div>" +
@@ -484,9 +507,17 @@ function renderMe() {
     '<p class="mut" style="margin-top:8px">Đổi tên hay mật khẩu đều cần mọi người còn lại trong phòng đồng ý mới có hiệu lực (phòng 1 người thì áp dụng ngay).</p></div>';
   html += '<div class="card"><h3 class="sec">👥 Mọi người trong phòng</h3>' + S.members.map(function (m) {
     return '<div class="rowline"><span>' + esc(m.name) + (m.id === S.me.id ? " (bạn)" : "") + "</span>" +
-      (m.claimed ? "" : '<span class="tag unclaimed">chưa nhận tài khoản</span>') + "</div>";
+      '<span>' + (m.hasQr ? '<button class="mini-btn" data-qr-member="' + m.id + '">📷 QR</button> ' : "") +
+      (m.claimed ? "" : '<span class="tag unclaimed">chưa nhận tài khoản</span>') + "</span></div>";
   }).join("") + '<button class="ghost-btn" id="btnLogout" style="color:var(--red)">Thoát khỏi phòng</button></div>';
   $("#tab-me").innerHTML = html;
+  var b;
+  if ((b = $("#btnQrOwnerView"))) b.onclick = viewOwnerQr;
+  if ((b = $("#btnQrOwnerSet"))) b.onclick = function () { uploadQr("setownerqr"); };
+  if ((b = $("#btnQrOwnerDel"))) b.onclick = function () { removeQr("setownerqr"); };
+  if ((b = $("#btnQrMineView"))) b.onclick = function () { viewMemberQr(S.me.id); };
+  if ((b = $("#btnQrMineSet"))) b.onclick = function () { uploadQr("setmyqr"); };
+  if ((b = $("#btnQrMineDel"))) b.onclick = function () { removeQr("setmyqr"); };
   $("#btnProfile").onclick = submitProfile;
   $("#btnLogout").onclick = function () {
     call({ action: "logout" }).then(function () {
@@ -535,6 +566,73 @@ function submitProfile() {
 // ---------------- modal ----------------
 function openModal(html) { $("#modal").innerHTML = html; $("#modalWrap").classList.remove("hidden"); }
 function closeModal() { $("#modalWrap").classList.add("hidden"); $("#modal").innerHTML = ""; }
+
+// ---------------- payment QR codes ----------------
+// Pick an image, downscale it on a canvas (max 512px a side) and hand
+// back a data URL small enough for the ledger (< 400k chars server cap).
+function pickQrImage(cb) {
+  var input = $("#qrFile");
+  input.value = "";
+  input.onchange = function () {
+    var f = input.files && input.files[0];
+    if (!f) return;
+    var url = URL.createObjectURL(f);
+    var img = new Image();
+    img.onload = function () {
+      URL.revokeObjectURL(url);
+      var scale = Math.min(1, 512 / Math.max(img.width, img.height));
+      var w = Math.max(1, Math.round(img.width * scale)), h = Math.max(1, Math.round(img.height * scale));
+      var cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+      cv.getContext("2d").drawImage(img, 0, 0, w, h);
+      var data = cv.toDataURL("image/png");
+      if (data.length > 380000) data = cv.toDataURL("image/jpeg", 0.85);
+      if (data.length > 380000) {
+        var cv2 = document.createElement("canvas"); cv2.width = 384; cv2.height = Math.max(1, Math.round(384 * h / w));
+        cv2.getContext("2d").drawImage(img, 0, 0, cv2.width, cv2.height);
+        data = cv2.toDataURL("image/jpeg", 0.8);
+      }
+      if (data.length > 380000) return toast("Ảnh vẫn quá lớn sau khi nén. Hãy chọn ảnh QR khác.");
+      cb(data);
+    };
+    img.onerror = function () { URL.revokeObjectURL(url); toast("Không đọc được ảnh này. Hãy chọn ảnh khác."); };
+    img.src = url;
+  };
+  input.click();
+}
+function showQrModal(title, image) {
+  if (!image) return toast("Chưa có mã QR.");
+  openModal('<h3 class="sec">' + esc(title) + '</h3><img class="qr-img" src="' + image + '" alt="Mã QR">' +
+    '<button class="big-btn" id="qrClose">Đóng</button>');
+  $("#qrClose").onclick = closeModal;
+}
+function viewMemberQr(memberId) {
+  call({ action: "getqr", memberId: memberId }).then(function (r) {
+    if (!r.ok) return toast(r.error);
+    showQrModal("Mã QR của " + (r.name || ""), r.image);
+  });
+}
+function viewOwnerQr() {
+  call({ action: "getownerqr" }).then(function (r) {
+    if (!r.ok) return toast(r.error);
+    showQrModal("Mã QR chủ trọ", r.image);
+  });
+}
+function uploadQr(actionName) {
+  pickQrImage(function (data) {
+    call({ action: actionName, image: data }).then(function (r) {
+      if (!r.ok) return toast(r.error);
+      toast("Đã lưu mã QR.");
+      refresh();
+    });
+  });
+}
+function removeQr(actionName) {
+  call({ action: actionName, image: "" }).then(function (r) {
+    if (!r.ok) return toast(r.error);
+    toast("Đã xoá mã QR.");
+    refresh();
+  });
+}
 function modalOpen() { return !$("#modalWrap").classList.contains("hidden"); }
 $("#modalWrap").addEventListener("click", function (e) { if (e.target === this) closeModal(); });
 
