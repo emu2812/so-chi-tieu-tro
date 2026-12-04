@@ -401,6 +401,11 @@ async function makeRoom(code, names) {
   assert(set1.ok, 'qr: member sets own QR');
   const st1 = await state(tk.Chu);
   assert(st1.members.find((m) => m.id === banId).hasQr === true, 'qr: state flags the member QR without carrying the image');
+  assert(st1.members.find((m) => m.id === banId).qrVer === 1, 'qr: first set bumps qrVer to 1');
+  const set2 = await act({ action: 'setmyqr', token: tk.Ban, image: IMG });
+  assert(set2.ok, 'qr: member re-sets own QR');
+  const st1b = await state(tk.Chu);
+  assert(st1b.members.find((m) => m.id === banId).qrVer === 2, 'qr: re-set bumps qrVer to 2');
   assert(!JSON.stringify(st1).includes('base64'), 'qr: state payload never embeds image data');
   const got = await act({ action: 'getqr', token: tk.Chu, memberId: banId });
   assert(got.ok && got.image === IMG && got.name === 'Ban', 'qr: another member fetches the QR on demand');
@@ -416,6 +421,7 @@ async function makeRoom(code, names) {
   assert(byCreator.ok, 'qr: creator sets the landlord QR');
   const st2 = await state(tk.Ban);
   assert(st2.room.hasOwnerQr === true, 'qr: state flags the landlord QR');
+  assert(st2.room.ownerQrVer === 1, 'qr: landlord set bumps ownerQrVer to 1');
   const gotOwner = await act({ action: 'getownerqr', token: tk.Ban });
   assert(gotOwner.ok && gotOwner.image === IMG, 'qr: any member fetches the landlord QR');
 

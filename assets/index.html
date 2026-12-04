@@ -65,6 +65,11 @@
   .transfer b { color: var(--green-d); }
   .qr-img { display: block; width: 100%; max-width: 320px; margin: 10px auto; background: #fff; border: 1px solid var(--line); border-radius: 12px; }
   .qr-btn { margin-left: 8px; }
+  .qrgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .qrcell { text-align: center; min-width: 0; }
+  .qrcell .nm { font-weight: 600; font-size: 14px; margin-bottom: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .qrcell img { width: 100%; max-width: 175px; aspect-ratio: 1; object-fit: contain; background: #fff; border: 1px solid var(--line); border-radius: 10px; }
+  .qrcell .none { font-size: 13px; color: #8a97a5; padding: 22px 4px; border: 1px dashed var(--line); border-radius: 10px; }
   h3.sec { font-size: 15px; margin: 4px 0 6px; }
   .tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: #eef4f1; color: var(--green-d); vertical-align: 2px; }
   .tag.lock { background: #f3e8d2; color: var(--amber); }
@@ -320,6 +325,7 @@ function render() {
   $$("#app [data-qr-member]").forEach(function (b) {
     b.onclick = function () { viewMemberQr(b.dataset.qrMember); };
   });
+  fillHomeQrs();
   $$("nav#tabs button").forEach(function (b) { b.classList.toggle("on", b.dataset.tab === curTab); });
   ["home", "cal", "periods", "history", "me"].forEach(function (t) {
     $("#tab-" + t).classList.toggle("hidden", t !== curTab);
@@ -335,6 +341,7 @@ function renderHome() {
   var recent = rows.expenses.concat(rows.payments).sort(function (a, b) { return b.createdAt - a.createdAt; }).slice(0, 8);
   var html = '<div class="card"><div class="balance-big"><div class="num ' + cls + '">' + fmt(Math.abs(mine)) +
     '</div><div class="lbl">' + lbl + (op ? ' — trong "' + esc(op.name) + '"' : " — các khoản chưa vào đợt") + "</div></div></div>";
+  html += homeQrHTML();
   html += '<div class="card"><h3 class="sec">💱 Quyết toán gợi ý — ai trả ai</h3>' + transfersHTML(computeTransfers(bal)) + "</div>";
   html += '<div class="card"><h3 class="sec">👥 Số dư từng người</h3>' + S.members.map(function (m) {
     var v = bal[m.id] || 0;
@@ -631,6 +638,49 @@ function removeQr(actionName) {
     if (!r.ok) return toast(r.error);
     toast("Đã xoá mã QR.");
     refresh();
+  });
+}
+// Home page QR wall: my QR, everyone's QR and the landlord's QR are
+// always visible. State carries only flags + versions, so images are
+// fetched once per version and cached for the session.
+var qrCache = {}; // "m:<memberId>" | "owner" -> { ver, image }
+function qrCellHTML(label, hasQr, key, ver) {
+  var inner = hasQr
+    ? '<img data-qr-key="' + key + '" data-qr-ver="' + ver + '" data-qr-title="' + esc(label) + '" alt="Mã QR">'
+    : '<div class="none">chưa có QR</div>';
+  return '<div class="qrcell"><div class="nm">' + esc(label) + "</div>" + inner + "</div>";
+}
+function homeQrHTML() {
+  var cells = "";
+  var meM = null;
+  S.members.forEach(function (m) { if (m.id === S.me.id) meM = m; });
+  if (meM) cells += qrCellHTML("QR của tôi", !!meM.hasQr, "m:" + meM.id, meM.qrVer || 0);
+  S.members.forEach(function (m) {
+    if (m.id !== S.me.id) cells += qrCellHTML(m.name, !!m.hasQr, "m:" + m.id, m.qrVer || 0);
+  });
+  cells += qrCellHTML("🏠 QR chủ trọ", !!S.room.hasOwnerQr, "owner", S.room.ownerQrVer || 0);
+  return '<div class="card"><h3 class="sec">📷 Mã QR nhận tiền</h3><div class="qrgrid">' + cells + "</div>" +
+    '<p class="mut" style="margin-top:8px">Bấm vào một mã QR để mở to cho dễ quét. Tải lên / đổi QR ở tab Của tôi.</p></div>';
+}
+function bindQrZoom(img, key) {
+  img.onclick = function () {
+    var hit = qrCache[key];
+    if (hit && hit.image) showQrModal(img.dataset.qrTitle || "Mã QR", hit.image);
+  };
+}
+function fillHomeQrs() {
+  $$("#tab-home [data-qr-key]").forEach(function (img) {
+    var key = img.dataset.qrKey, ver = Number(img.dataset.qrVer || 0);
+    var hit = qrCache[key];
+    if (hit && hit.ver === ver && hit.image) { img.src = hit.image; bindQrZoom(img, key); return; }
+    bindQrZoom(img, key);
+    var p = key === "owner" ? call({ action: "getownerqr" }) : call({ action: "getqr", memberId: key.slice(2) });
+    p.then(function (r) {
+      if (!r.ok) return;
+      qrCache[key] = { ver: ver, image: r.image || null };
+      if (!r.image) return;
+      $$('#tab-home [data-qr-key="' + key + '"]').forEach(function (im) { im.src = r.image; bindQrZoom(im, key); });
+    });
   });
 }
 function modalOpen() { return !$("#modalWrap").classList.contains("hidden"); }
