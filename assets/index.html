@@ -150,6 +150,7 @@
     <input id="gPass" type="password" autocomplete="current-password" placeholder="Mật khẩu riêng của bạn">
     <div class="err" id="gateErr"></div>
     <button class="big-btn" id="btnEnter">Vào phòng</button>
+    <p class="mut" style="text-align:center">Chỉ cần nhập mật khẩu một lần — app sẽ nhớ đăng nhập mãi cho các lần sau.</p>
     <button class="ghost-btn" id="btnForgot">Quên mật khẩu?</button>
     <div id="resetBox" class="hidden">
       <label for="rName">Tên của bạn trong phòng</label>
@@ -879,9 +880,18 @@ function refresh() {
   if (!sess) return Promise.resolve();
   return call({ action: "getstate" }).then(function (r) {
     if (!r.ok) {
-      localStorage.removeItem("sct_sess"); sess = null;
-      $("#app").classList.add("hidden"); $("#gate").classList.remove("hidden");
-      $("#gateErr").textContent = r.error;
+      // Only a dead session (logout elsewhere is impossible — the token
+      // is stable — so this means an approved password reset) returns
+      // to the gate. A network hiccup must NEVER log the user out:
+      // keep the saved session and just report the problem.
+      if (r.error && r.error.indexOf("Phiên đăng nhập") === 0) {
+        localStorage.removeItem("sct_sess"); sess = null;
+        $("#app").classList.add("hidden"); $("#gate").classList.remove("hidden");
+        $("#gateErr").textContent = r.error;
+      } else {
+        toast(r.error || "Mất kết nối mạng. Hãy thử lại.");
+        if (!S) $("#gateErr").textContent = "Mất kết nối mạng — kiểm tra mạng rồi mở lại app; bạn vẫn đang đăng nhập, không cần nhập lại mật khẩu.";
+      }
       return;
     }
     S = r;

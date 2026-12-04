@@ -386,6 +386,18 @@ async function makeRoom(code, names) {
 }
 
 // ===========================================================================
+// 9b. Persistent login: the session token is issued once and reused
+// ===========================================================================
+{
+  const t1 = await enter('tro-stay', 'Ong', 'pw-ong');
+  assert(t1.ok && t1.token, 'stay: first enter issues a token');
+  const t2 = await enter('tro-stay', 'Ong', 'pw-ong');
+  assert(t2.ok && t2.token === t1.token, 'stay: signing in again returns the SAME token (no rotation)');
+  const stOld = await state(t1.token);
+  assert(stOld.ok, 'stay: the first saved token still works after signing in again');
+}
+
+// ===========================================================================
 // 10. Payment QR codes: personal QR per member + landlord QR by the creator
 // ===========================================================================
 {
