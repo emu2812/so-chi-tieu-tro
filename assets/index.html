@@ -15,7 +15,8 @@
   html, body { height: 100%; }
   body {
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    background: var(--bg); color: var(--ink); font-size: 16px; line-height: 1.45;
+    background: linear-gradient(180deg, #e7f2ec 0, var(--bg) 260px) no-repeat, var(--bg);
+    color: var(--ink); font-size: 16px; line-height: 1.45;
     -webkit-tap-highlight-color: transparent;
   }
   .hidden { display: none !important; }
@@ -24,37 +25,42 @@
     font: inherit; width: 100%; padding: 13px 14px; border: 1.5px solid var(--line);
     border-radius: 12px; background: #fff; color: var(--ink);
   }
-  input:focus, select:focus { outline: 2px solid var(--green); border-color: var(--green); }
+  input:focus, select:focus { outline: none; border-color: var(--green); box-shadow: 0 0 0 3px rgba(14,122,79,.16); }
   label { display: block; font-size: 13px; font-weight: 600; color: var(--mut); margin: 14px 0 6px; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; margin: 12px; }
+  .card { background: var(--card); border: 1px solid rgba(20,40,30,.05); border-radius: 18px; padding: 16px; margin: 12px; box-shadow: 0 1px 2px rgba(20,40,30,.05), 0 10px 28px rgba(20,40,30,.06); }
+  .card.hero { background: linear-gradient(135deg, #11945f, var(--green-d)); border: none; color: #fff; box-shadow: 0 12px 30px rgba(10,92,60,.35); }
+  .card.hero .balance-big .num { color: #fff; }
+  .card.hero .balance-big .lbl { color: rgba(255,255,255,.88); }
   .err { color: var(--red); font-size: 14px; min-height: 20px; margin-top: 10px; }
   .ok-note { color: var(--green-d); font-size: 14px; margin-top: 10px; }
   .mut { color: var(--mut); font-size: 13px; }
   .big-btn {
-    width: 100%; padding: 15px; background: var(--green); color: #fff;
-    font-size: 17px; font-weight: 700; margin-top: 16px;
+    width: 100%; padding: 15px; background: linear-gradient(135deg, #11945f, var(--green-d)); color: #fff;
+    font-size: 17px; font-weight: 700; margin-top: 16px; border-radius: 14px;
+    box-shadow: 0 8px 20px rgba(10,92,60,.28);
   }
-  .big-btn:active { background: var(--green-d); }
+  .big-btn:active { background: var(--green-d); transform: scale(.99); }
   .ghost-btn { width: 100%; padding: 12px; background: none; color: var(--green-d); font-weight: 600; margin-top: 6px; }
-  .mini-btn { padding: 8px 14px; font-size: 14px; font-weight: 600; background: #eef4f1; color: var(--green-d); }
+  .mini-btn { padding: 8px 14px; font-size: 14px; font-weight: 600; background: #eef4f1; color: var(--green-d); border-radius: 99px; }
   .mini-btn.red { background: #fdecea; color: var(--red); }
   .mini-btn.solid { background: var(--green); color: #fff; }
 
   /* Gate */
   #gate { max-width: 430px; margin: 0 auto; padding: 28px 8px 40px; }
-  #gate h1 { font-size: 26px; text-align: center; margin: 10px 0 2px; }
+  #gate h1 { font-size: 30px; text-align: center; margin: 10px 0 2px; letter-spacing: -.5px; }
   #gate .sub { text-align: center; color: var(--mut); font-size: 14px; margin-bottom: 8px; }
 
   /* App frame */
   #app { max-width: 560px; margin: 0 auto; padding-bottom: 178px; }
   header.top {
-    position: sticky; top: 0; z-index: 5; background: var(--green); color: #fff;
-    padding: 12px 16px; display: flex; justify-content: space-between; align-items: baseline;
+    position: sticky; top: 0; z-index: 5; background: linear-gradient(135deg, #11945f, var(--green-d)); color: #fff;
+    padding: 13px 16px; display: flex; justify-content: space-between; align-items: baseline;
+    box-shadow: 0 4px 16px rgba(10,92,60,.25);
   }
   header.top .room { font-weight: 700; font-size: 17px; }
   header.top .who { font-size: 13px; opacity: .9; }
   .balance-big { text-align: center; padding: 10px 0 2px; }
-  .balance-big .num { font-size: 34px; font-weight: 800; letter-spacing: -.5px; }
+  .balance-big .num { font-size: 40px; font-weight: 800; letter-spacing: -.5px; }
   .balance-big .lbl { font-size: 14px; color: var(--mut); }
   .num.pos { color: var(--green-d); } .num.neg { color: var(--red); }
   .rowline { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 9px 0; border-bottom: 1px solid var(--line); }
@@ -70,7 +76,7 @@
   .payblock .nm { font-weight: 700; font-size: 15px; margin-bottom: 4px; }
   .payblock img { display: block; width: 100%; max-width: 175px; margin: 8px auto 2px; aspect-ratio: 1; object-fit: contain; background: #fff; border: 1px solid var(--line); border-radius: 10px; }
   .payblock .none { font-size: 13px; color: #8a97a5; padding: 10px 4px; text-align: center; border: 1px dashed var(--line); border-radius: 10px; margin-top: 6px; }
-  h3.sec { font-size: 15px; margin: 4px 0 6px; }
+  h3.sec { font-size: 15.5px; font-weight: 700; letter-spacing: .1px; margin: 4px 0 8px; }
   .tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: #eef4f1; color: var(--green-d); vertical-align: 2px; }
   .tag.lock { background: #f3e8d2; color: var(--amber); }
   .tag.unclaimed { background: #fdecea; color: var(--red); }
@@ -99,14 +105,15 @@
     background: linear-gradient(transparent, var(--bg) 30%);
   }
   #bigbtns button { flex: 1; padding: 16px 6px; font-size: 16.5px; font-weight: 800; color: #fff; border-radius: 14px; box-shadow: 0 4px 14px rgba(0,0,0,.18); }
-  #btnAddExp { background: var(--green); }
-  #btnAddPay { background: #2456a6; }
+  #btnAddExp { background: linear-gradient(135deg, #11945f, var(--green-d)); }
+  #btnAddPay { background: linear-gradient(135deg, #2f6fd0, #1d4e9e); }
   nav#tabs {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; height: 62px;
     background: #fff; border-top: 1px solid var(--line); display: flex; max-width: 560px; margin: 0 auto;
+    box-shadow: 0 -4px 18px rgba(20,40,30,.07);
   }
   nav#tabs button { flex: 1; background: none; border-radius: 0; font-size: 12px; color: var(--mut); font-weight: 600; padding-top: 4px; }
-  nav#tabs button.on { color: var(--green-d); }
+  nav#tabs button.on { color: var(--green-d); box-shadow: inset 0 3px 0 var(--green); }
   nav#tabs button .ic { display: block; font-size: 20px; line-height: 1.1; }
 
   /* Modal */
@@ -118,6 +125,7 @@
     background: #fff; width: 100%; max-width: 560px; max-height: 88vh; overflow-y: auto;
     border-radius: 20px 20px 0 0; padding: 20px 18px 28px;
   }
+  #modal::before { content: ""; display: block; width: 44px; height: 5px; border-radius: 99px; background: #d9e2dc; margin: -8px auto 16px; }
   #modal h2 { font-size: 19px; margin-bottom: 4px; }
   .seg { display: flex; gap: 8px; margin-top: 6px; }
   .seg button { flex: 1; padding: 11px; background: #eef4f1; color: var(--mut); font-weight: 700; border-radius: 10px; }
@@ -242,7 +250,9 @@ function toast(msg) {
 // ---------------- helpers over state ----------------
 function memberName(id) {
   var m = S && S.members.find(function (x) { return x.id === id; });
-  return m ? m.name : "?";
+  if (m) return m.name;
+  var f = S && (S.former || []).find(function (x) { return x.id === id; });
+  return f ? f.name : "?";
 }
 function openPeriod() {
   if (!S) return null;
@@ -343,7 +353,7 @@ function renderHome() {
   var lbl = mine > 0 ? "Bạn được nhận lại" : mine < 0 ? "Bạn cần trả" : "Bạn đã cân bằng";
   var cls = mine > 0 ? "pos" : mine < 0 ? "neg" : "";
   var recent = rows.expenses.concat(rows.payments).sort(function (a, b) { return b.createdAt - a.createdAt; }).slice(0, 8);
-  var html = '<div class="card"><div class="balance-big"><div class="num ' + cls + '">' + fmt(Math.abs(mine)) +
+  var html = '<div class="card hero"><div class="balance-big"><div class="num ' + cls + '">' + fmt(Math.abs(mine)) +
     '</div><div class="lbl">' + lbl + (op ? ' — trong "' + esc(op.name) + '"' : " — các khoản chưa vào đợt") + "</div></div></div>";
   html += homeQrHTML();
   html += '<div class="card"><h3 class="sec">💱 Quyết toán gợi ý — ai trả ai</h3>' + transfersHTML(computeTransfers(bal)) + "</div>";
@@ -487,6 +497,18 @@ function voteBoxesHTML() {
     if (canVote) html += box("🔑 Đặt lại mật khẩu", esc(r.memberName) + " xin đặt lại mật khẩu — đã duyệt " +
       Object.keys(r.votes).length + "/" + r.needed + " người.", "reset", r.id);
   });
+  (S.removals || []).forEach(function (r) {
+    var canVote = r.requiredVoters.indexOf(myId) >= 0 && !r.votes[myId];
+    var isMine = r.requesterId === myId;
+    var isTarget = r.targetId === myId;
+    if (canVote) html += box("🗑 Xoá thành viên", esc(memberName(r.requesterId)) + " đề xuất xoá " +
+      esc(memberName(r.targetId)) + " khỏi phòng — đã duyệt " + Object.keys(r.votes).length + "/" + r.needed + " người.", "removal", r.id);
+    else if (isMine) html += '<div class="vote-box"><b>Đề xuất của bạn</b><div>xoá ' + esc(memberName(r.targetId)) +
+      " khỏi phòng — đã duyệt " + Object.keys(r.votes).length + "/" + r.needed + ' người.</div><div class="acts">' +
+      '<button class="mini-btn red" data-cancel="removal:' + r.id + '">Huỷ đề xuất</button></div></div>';
+    else if (isTarget) html += '<div class="vote-box"><b>🗑 Xoá thành viên</b><div>' + esc(memberName(r.requesterId)) +
+      " đang đề xuất xoá bạn khỏi phòng — chỉ khi mọi người còn lại đều đồng ý mới có hiệu lực.</div></div>";
+  });
   return html;
 }
 function renderMe() {
@@ -530,9 +552,15 @@ function renderMe() {
   html += '<div class="card"><h3 class="sec">👥 Mọi người trong phòng</h3>' + S.members.map(function (m) {
     return '<div class="rowline"><span>' + esc(m.name) + (m.id === S.me.id ? " (bạn)" : "") + "</span>" +
       '<span>' + ((m.hasQr || (m.pay && m.pay.accNo)) ? '<button class="mini-btn" data-pay-member="' + m.id + '">🏦 Số TK</button> ' : "") +
+      (m.id !== S.me.id ? '<button class="mini-btn red" data-remove-member="' + m.id + '" data-name="' + esc(m.name) + '">Xoá</button> ' : "") +
       (m.claimed ? "" : '<span class="tag unclaimed">chưa nhận tài khoản</span>') + "</span></div>";
-  }).join("") + '<button class="ghost-btn" id="btnLogout" style="color:var(--red)">Thoát khỏi phòng</button></div>';
+  }).join("") +
+  ((S.former && S.former.length) ? '<p class="mut" style="margin-top:8px">Đã rời phòng: ' + S.former.map(function (f) { return esc(f.name); }).join(", ") + "</p>" : "") +
+  '<button class="ghost-btn" id="btnLogout" style="color:var(--red)">Thoát khỏi phòng</button></div>';
   $("#tab-me").innerHTML = html;
+  $$("#tab-me [data-remove-member]").forEach(function (btn) {
+    btn.onclick = function () { proposeRemovalFlow(btn.dataset.removeMember, btn.dataset.name); };
+  });
   var b;
   if ((b = $("#btnQrOwnerView"))) b.onclick = viewOwnerPay;
   if ((b = $("#btnQrOwnerSet"))) b.onclick = function () { uploadQr("setownerqr"); };
@@ -564,7 +592,7 @@ function renderMe() {
     b.onclick = function () {
       var parts = b.dataset.vote.split(":");
       var kind = parts[0], id = parts[1], approve = parts[2] === "1";
-      var actionName = kind === "change" ? "respondchange" : kind === "profile" ? "respondprofilechange" : "respondpasswordreset";
+      var actionName = kind === "change" ? "respondchange" : kind === "profile" ? "respondprofilechange" : kind === "removal" ? "respondremoval" : "respondpasswordreset";
       var body = { action: actionName, approve: approve };
       if (kind === "reset") body.resetId = id; else body.proposalId = id;
       call(body).then(function (r) {
@@ -577,7 +605,7 @@ function renderMe() {
   $$("#tab-me [data-cancel]").forEach(function (b) {
     b.onclick = function () {
       var parts = b.dataset.cancel.split(":");
-      var actionName = parts[0] === "change" ? "cancelchange" : "cancelprofilechange";
+      var actionName = parts[0] === "change" ? "cancelchange" : parts[0] === "removal" ? "cancelremoval" : "cancelprofilechange";
       call({ action: actionName, proposalId: parts[1] }).then(function (r) {
         if (!r.ok) return toast(r.error);
         toast("Đã huỷ đề xuất."); refresh();
@@ -685,6 +713,23 @@ function uploadQr(actionName) {
       refresh();
     });
   });
+}
+function proposeRemovalFlow(id, name) {
+  openModal('<h3 class="sec">🗑 Xoá ' + esc(name) + ' khỏi phòng?</h3>' +
+    '<p>Đây là <b>đề xuất</b>: chỉ khi <b>tất cả mọi người còn lại</b> (trừ ' + esc(name) + ') đều đồng ý thì tài khoản của ' + esc(name) +
+    ' mới bị xoá và không vào phòng được nữa. Các khoản cũ vẫn giữ nguyên tên người ghi. Chỉ xoá được khi ' + esc(name) +
+    ' đã quyết toán xong, không còn nợ nần ở phần chưa chốt.</p>' +
+    '<button class="big-btn" id="rmGo" style="background:var(--red)">Gửi đề xuất xoá</button>' +
+    '<button class="ghost-btn" id="rmBack">Thôi, không xoá</button>');
+  $("#rmBack").onclick = closeModal;
+  $("#rmGo").onclick = function () {
+    call({ action: "proposeremoval", targetId: id }).then(function (r) {
+      if (!r.ok) return toast(r.error);
+      closeModal();
+      toast(r.applied ? "Đã xoá " + name + " khỏi phòng." : "Đã gửi đề xuất — chờ mọi người đồng ý.");
+      refresh();
+    });
+  };
 }
 function removeQr(actionName) {
   call({ action: actionName, image: "" }).then(function (r) {

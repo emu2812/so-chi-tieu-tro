@@ -460,6 +460,55 @@ async function makeRoom(code, names) {
 }
 
 // ===========================================================================
+// 10b. Member removal: everyone else must agree, balance must be settled
+// ===========================================================================
+{
+  const tk = await makeRoom('tro-rm', ['Anh', 'Binh', 'Chi']);
+  const st = await state(tk.Anh);
+  const anhId = st.me.id;
+  const binhId = st.members.find((m) => m.name === 'Binh').id;
+
+  const self = await act({ action: 'proposeremoval', token: tk.Anh, targetId: anhId });
+  assert(!self.ok, 'rm: cannot propose removing yourself');
+
+  await act({ action: 'addexpense', token: tk.Anh, desc: 'Chia ba', amount: 100000, kind: 'shared' });
+  const blocked = await act({ action: 'proposeremoval', token: tk.Anh, targetId: binhId });
+  assert(!blocked.ok && /chưa quyết toán/.test(blocked.error), 'rm: member with an unsettled balance cannot be removed');
+
+  await act({ action: 'addpayment', token: tk.Binh, toId: anhId, amount: 33333 });
+  const prop = await act({ action: 'proposeremoval', token: tk.Anh, targetId: binhId });
+  assert(prop.ok && !prop.applied, 'rm: proposal created, waiting for the other votes');
+  const st2 = await state(tk.Chi);
+  assert(st2.removals.length === 1 && st2.removals[0].targetId === binhId, 'rm: pending removal visible in state');
+  const rid = st2.removals[0].id;
+
+  const tvote = await act({ action: 'respondremoval', token: tk.Binh, proposalId: rid, approve: true });
+  assert(!tvote.ok, 'rm: the target cannot vote on their own removal');
+
+  const dec = await act({ action: 'respondremoval', token: tk.Chi, proposalId: rid, approve: false });
+  assert(dec.ok, 'rm: a voter may decline');
+  const st3 = await state(tk.Anh);
+  assert(st3.removals.length === 0 && st3.members.length === 3, 'rm: declined proposal cancelled, nobody removed');
+
+  const prop2 = await act({ action: 'proposeremoval', token: tk.Anh, targetId: binhId });
+  assert(prop2.ok, 'rm: second proposal created');
+  const st4 = await state(tk.Chi);
+  const app = await act({ action: 'respondremoval', token: tk.Chi, proposalId: st4.removals[0].id, approve: true });
+  assert(app.ok && app.applied, 'rm: unanimous approval removes the member');
+  const st5 = await state(tk.Anh);
+  assert(st5.members.length === 2 && !st5.members.some((m) => m.id === binhId), 'rm: member gone from the room');
+  assert(st5.former.length === 1 && st5.former[0].name === 'Binh', 'rm: former member name kept for old rows');
+  const deadState = await state(tk.Binh);
+  assert(!deadState.ok, 'rm: removed member session is dead');
+
+  const tk2 = await makeRoom('tro-rm2', ['Mot', 'Hai']);
+  const st6 = await state(tk2.Mot);
+  const haiId = st6.members.find((m) => m.name === 'Hai').id;
+  const imm = await act({ action: 'proposeremoval', token: tk2.Mot, targetId: haiId });
+  assert(imm.ok && imm.applied, 'rm: two-person room applies at once (the proposer is everyone else)');
+}
+
+// ===========================================================================
 // 11. Page serving: GET / returns the embedded page with no-store
 // ===========================================================================
 {
