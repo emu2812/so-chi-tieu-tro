@@ -141,6 +141,13 @@
     background: #1c2420; color: #fff; padding: 11px 18px; border-radius: 99px; font-size: 14.5px;
     max-width: 92vw; text-align: center; box-shadow: 0 6px 20px rgba(0,0,0,.3);
   }
+  #updateBadge {
+    position: fixed; left: 50%; transform: translateX(-50%); bottom: 148px; z-index: 26;
+    background: #1c2420; color: #fff; font-weight: 600; font-size: 14.5px; white-space: nowrap;
+    padding: 12px 20px; border-radius: 99px; border: 1.5px solid var(--green);
+    box-shadow: 0 10px 26px rgba(0,0,0,.35);
+  }
+  #updateBadge b { color: #7be2ae; font-weight: 800; }
 </style>
 </head>
 <body>
@@ -200,6 +207,7 @@
 
 <div id="modalWrap" class="hidden"><div id="modal"></div></div>
 <div id="toast" class="hidden"></div>
+<button id="updateBadge" class="hidden">⬆ <b>Update</b> — có bản mới, bấm để cập nhật</button>
 <input type="file" id="qrFile" accept="image/*" class="hidden">
 
 <script>
@@ -221,6 +229,7 @@ function todayIso() { return new Date().toISOString().slice(0, 10); }
 var sess = null;
 try { sess = JSON.parse(localStorage.getItem("sct_sess") || "null"); } catch (e) { sess = null; }
 var S = null;         // last getstate payload
+var MY_VER = "__PAGE_VER__"; // replaced by tools/embed-page.mjs at build time
 var curTab = "home";
 var calCursor = new Date(); calCursor.setDate(1);
 var selDay = null;
@@ -497,18 +506,6 @@ function voteBoxesHTML() {
     if (canVote) html += box("🔑 Đặt lại mật khẩu", esc(r.memberName) + " xin đặt lại mật khẩu — đã duyệt " +
       Object.keys(r.votes).length + "/" + r.needed + " người.", "reset", r.id);
   });
-  (S.removals || []).forEach(function (r) {
-    var canVote = r.requiredVoters.indexOf(myId) >= 0 && !r.votes[myId];
-    var isMine = r.requesterId === myId;
-    var isTarget = r.targetId === myId;
-    if (canVote) html += box("🗑 Xoá thành viên", esc(memberName(r.requesterId)) + " đề xuất xoá " +
-      esc(memberName(r.targetId)) + " khỏi phòng — đã duyệt " + Object.keys(r.votes).length + "/" + r.needed + " người.", "removal", r.id);
-    else if (isMine) html += '<div class="vote-box"><b>Đề xuất của bạn</b><div>xoá ' + esc(memberName(r.targetId)) +
-      " khỏi phòng — đã duyệt " + Object.keys(r.votes).length + "/" + r.needed + ' người.</div><div class="acts">' +
-      '<button class="mini-btn red" data-cancel="removal:' + r.id + '">Huỷ đề xuất</button></div></div>';
-    else if (isTarget) html += '<div class="vote-box"><b>🗑 Xoá thành viên</b><div>' + esc(memberName(r.requesterId)) +
-      " đang đề xuất xoá bạn khỏi phòng — chỉ khi mọi người còn lại đều đồng ý mới có hiệu lực.</div></div>";
-  });
   return html;
 }
 function renderMe() {
@@ -552,14 +549,14 @@ function renderMe() {
   html += '<div class="card"><h3 class="sec">👥 Mọi người trong phòng</h3>' + S.members.map(function (m) {
     return '<div class="rowline"><span>' + esc(m.name) + (m.id === S.me.id ? " (bạn)" : "") + "</span>" +
       '<span>' + ((m.hasQr || (m.pay && m.pay.accNo)) ? '<button class="mini-btn" data-pay-member="' + m.id + '">🏦 Số TK</button> ' : "") +
-      (m.id !== S.me.id ? '<button class="mini-btn red" data-remove-member="' + m.id + '" data-name="' + esc(m.name) + '">Xoá</button> ' : "") +
+      (isCreator && m.id !== S.me.id ? '<button class="mini-btn red" data-remove-member="' + m.id + '" data-name="' + esc(m.name) + '">Xoá</button> ' : "") +
       (m.claimed ? "" : '<span class="tag unclaimed">chưa nhận tài khoản</span>') + "</span></div>";
   }).join("") +
   ((S.former && S.former.length) ? '<p class="mut" style="margin-top:8px">Đã rời phòng: ' + S.former.map(function (f) { return esc(f.name); }).join(", ") + "</p>" : "") +
   '<button class="ghost-btn" id="btnLogout" style="color:var(--red)">Thoát khỏi phòng</button></div>';
   $("#tab-me").innerHTML = html;
   $$("#tab-me [data-remove-member]").forEach(function (btn) {
-    btn.onclick = function () { proposeRemovalFlow(btn.dataset.removeMember, btn.dataset.name); };
+    btn.onclick = function () { removeMemberFlow(btn.dataset.removeMember, btn.dataset.name); };
   });
   var b;
   if ((b = $("#btnQrOwnerView"))) b.onclick = viewOwnerPay;
@@ -592,7 +589,7 @@ function renderMe() {
     b.onclick = function () {
       var parts = b.dataset.vote.split(":");
       var kind = parts[0], id = parts[1], approve = parts[2] === "1";
-      var actionName = kind === "change" ? "respondchange" : kind === "profile" ? "respondprofilechange" : kind === "removal" ? "respondremoval" : "respondpasswordreset";
+      var actionName = kind === "change" ? "respondchange" : kind === "profile" ? "respondprofilechange" : "respondpasswordreset";
       var body = { action: actionName, approve: approve };
       if (kind === "reset") body.resetId = id; else body.proposalId = id;
       call(body).then(function (r) {
@@ -605,7 +602,7 @@ function renderMe() {
   $$("#tab-me [data-cancel]").forEach(function (b) {
     b.onclick = function () {
       var parts = b.dataset.cancel.split(":");
-      var actionName = parts[0] === "change" ? "cancelchange" : parts[0] === "removal" ? "cancelremoval" : "cancelprofilechange";
+      var actionName = parts[0] === "change" ? "cancelchange" : "cancelprofilechange";
       call({ action: actionName, proposalId: parts[1] }).then(function (r) {
         if (!r.ok) return toast(r.error);
         toast("Đã huỷ đề xuất."); refresh();
@@ -714,19 +711,18 @@ function uploadQr(actionName) {
     });
   });
 }
-function proposeRemovalFlow(id, name) {
+function removeMemberFlow(id, name) {
   openModal('<h3 class="sec">🗑 Xoá ' + esc(name) + ' khỏi phòng?</h3>' +
-    '<p>Đây là <b>đề xuất</b>: chỉ khi <b>tất cả mọi người còn lại</b> (trừ ' + esc(name) + ') đều đồng ý thì tài khoản của ' + esc(name) +
-    ' mới bị xoá và không vào phòng được nữa. Các khoản cũ vẫn giữ nguyên tên người ghi. Chỉ xoá được khi ' + esc(name) +
-    ' đã quyết toán xong, không còn nợ nần ở phần chưa chốt.</p>' +
-    '<button class="big-btn" id="rmGo" style="background:var(--red)">Gửi đề xuất xoá</button>' +
+    '<p>Tài khoản của ' + esc(name) + ' sẽ bị xoá ngay và không vào phòng được nữa. ' +
+    'Các khoản cũ trong sổ vẫn giữ nguyên tên ' + esc(name) + '.</p>' +
+    '<button class="big-btn" id="rmGo" style="background:var(--red)">Xoá luôn</button>' +
     '<button class="ghost-btn" id="rmBack">Thôi, không xoá</button>');
   $("#rmBack").onclick = closeModal;
   $("#rmGo").onclick = function () {
-    call({ action: "proposeremoval", targetId: id }).then(function (r) {
+    call({ action: "removemember", targetId: id }).then(function (r) {
       if (!r.ok) return toast(r.error);
       closeModal();
-      toast(r.applied ? "Đã xoá " + name + " khỏi phòng." : "Đã gửi đề xuất — chờ mọi người đồng ý.");
+      toast("Đã xoá " + name + " khỏi phòng.");
       refresh();
     });
   };
@@ -940,11 +936,31 @@ function refresh() {
       return;
     }
     S = r;
+    noteVersion(r.ver);
     $("#gate").classList.add("hidden"); $("#app").classList.remove("hidden");
     render();
   });
 }
 function showApp() { refresh(); }
+
+// ---------------- update notice ----------------
+// The page carries the version it was built with; every state payload
+// (and a light poll) carries the version the server now serves. When
+// they differ, a newer build has been deployed while this app stayed
+// open — show the Update pill; tapping it reloads into the new build.
+function noteVersion(ver) {
+  if (!ver || MY_VER.length !== 8) return; // 8 hex chars = a real baked version (the raw template placeholder is longer)
+  if (ver !== MY_VER) $("#updateBadge").classList.remove("hidden");
+}
+$("#updateBadge").onclick = function () { location.reload(); };
+function pollVersion() {
+  if (!sess) return;
+  api({ action: "getversion", code: sess.code, token: sess.token }).then(function (r) {
+    if (r.ok) noteVersion(r.ver);
+  });
+}
+setInterval(function () { if (!document.hidden) pollVersion(); }, 60000);
+document.addEventListener("visibilitychange", function () { if (!document.hidden) pollVersion(); });
 
 $$("nav#tabs button").forEach(function (b) {
   b.onclick = function () { curTab = b.dataset.tab; render(); };

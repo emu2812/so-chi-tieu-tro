@@ -428,7 +428,7 @@ async function makeRoom(code, names) {
   assert(!bigImg.ok, 'qr: oversized image rejected');
 
   const notCreator = await act({ action: 'setownerqr', token: tk.Ban, image: IMG });
-  assert(!notCreator.ok && /người tạo phòng/.test(notCreator.error), 'qr: non-creator cannot set the landlord QR');
+  assert(!notCreator.ok && /người lập phòng/.test(notCreator.error), 'qr: non-creator cannot set the landlord QR');
   const byCreator = await act({ action: 'setownerqr', token: tk.Chu, image: IMG });
   assert(byCreator.ok, 'qr: creator sets the landlord QR');
   const st2 = await state(tk.Ban);
@@ -445,11 +445,16 @@ async function makeRoom(code, names) {
   assert(banPay.accNo === '0123456789', 'pay: account number stored digits-only');
   assert(banPay.phone === '0901234567', 'pay: phone stored digits-only');
   const ownerDeny = await act({ action: 'setownerpay', token: tk.Ban, accName: 'X', accNo: '1', phone: '' });
-  assert(!ownerDeny.ok && /người tạo phòng/.test(ownerDeny.error), 'pay: non-creator cannot set landlord details');
+  assert(!ownerDeny.ok && /người lập phòng/.test(ownerDeny.error), 'pay: non-creator cannot set landlord details');
   const ownerOk = await act({ action: 'setownerpay', token: tk.Chu, accName: 'Chu Tro', accNo: '999888777', phone: '0912000111' });
   assert(ownerOk.ok, 'pay: creator sets landlord details');
   const stp2 = await state(tk.Ban);
   assert(stp2.room.ownerPay && stp2.room.ownerPay.accNo === '999888777', 'pay: landlord details visible to the room in state');
+
+  const gv = await act({ action: 'getversion', token: tk.Chu });
+  assert(gv.ok && typeof gv.ver === 'string' && gv.ver.length >= 8, 'ver: getversion returns the page version');
+  const stv = await state(tk.Chu);
+  assert(stv.ver === gv.ver, 'ver: state carries the same version');
 
   const del = await act({ action: 'setmyqr', token: tk.Ban, image: '' });
   assert(del.ok, 'qr: empty image clears my QR');
@@ -460,52 +465,33 @@ async function makeRoom(code, names) {
 }
 
 // ===========================================================================
-// 10b. Member removal: everyone else must agree, balance must be settled
+// 10b. Member removal: only the room creator, immediate, no balance rule
 // ===========================================================================
 {
   const tk = await makeRoom('tro-rm', ['Anh', 'Binh', 'Chi']);
   const st = await state(tk.Anh);
   const anhId = st.me.id;
   const binhId = st.members.find((m) => m.name === 'Binh').id;
+  assert(st.room.creatorId === anhId, 'rm: creator is the first member, pinned in state');
 
-  const self = await act({ action: 'proposeremoval', token: tk.Anh, targetId: anhId });
-  assert(!self.ok, 'rm: cannot propose removing yourself');
+  const notCreator = await act({ action: 'removemember', token: tk.Chi, targetId: binhId });
+  assert(!notCreator.ok && /người lập phòng/.test(notCreator.error), 'rm: a non-creator cannot remove anyone');
+  const self = await act({ action: 'removemember', token: tk.Anh, targetId: anhId });
+  assert(!self.ok, 'rm: the creator cannot remove their own account');
 
   await act({ action: 'addexpense', token: tk.Anh, desc: 'Chia ba', amount: 100000, kind: 'shared' });
-  const blocked = await act({ action: 'proposeremoval', token: tk.Anh, targetId: binhId });
-  assert(!blocked.ok && /chưa quyết toán/.test(blocked.error), 'rm: member with an unsettled balance cannot be removed');
-
-  await act({ action: 'addpayment', token: tk.Binh, toId: anhId, amount: 33333 });
-  const prop = await act({ action: 'proposeremoval', token: tk.Anh, targetId: binhId });
-  assert(prop.ok && !prop.applied, 'rm: proposal created, waiting for the other votes');
-  const st2 = await state(tk.Chi);
-  assert(st2.removals.length === 1 && st2.removals[0].targetId === binhId, 'rm: pending removal visible in state');
-  const rid = st2.removals[0].id;
-
-  const tvote = await act({ action: 'respondremoval', token: tk.Binh, proposalId: rid, approve: true });
-  assert(!tvote.ok, 'rm: the target cannot vote on their own removal');
-
-  const dec = await act({ action: 'respondremoval', token: tk.Chi, proposalId: rid, approve: false });
-  assert(dec.ok, 'rm: a voter may decline');
-  const st3 = await state(tk.Anh);
-  assert(st3.removals.length === 0 && st3.members.length === 3, 'rm: declined proposal cancelled, nobody removed');
-
-  const prop2 = await act({ action: 'proposeremoval', token: tk.Anh, targetId: binhId });
-  assert(prop2.ok, 'rm: second proposal created');
-  const st4 = await state(tk.Chi);
-  const app = await act({ action: 'respondremoval', token: tk.Chi, proposalId: st4.removals[0].id, approve: true });
-  assert(app.ok && app.applied, 'rm: unanimous approval removes the member');
-  const st5 = await state(tk.Anh);
-  assert(st5.members.length === 2 && !st5.members.some((m) => m.id === binhId), 'rm: member gone from the room');
-  assert(st5.former.length === 1 && st5.former[0].name === 'Binh', 'rm: former member name kept for old rows');
-  const deadState = await state(tk.Binh);
-  assert(!deadState.ok, 'rm: removed member session is dead');
-
-  const tk2 = await makeRoom('tro-rm2', ['Mot', 'Hai']);
-  const st6 = await state(tk2.Mot);
-  const haiId = st6.members.find((m) => m.name === 'Hai').id;
-  const imm = await act({ action: 'proposeremoval', token: tk2.Mot, targetId: haiId });
-  assert(imm.ok && imm.applied, 'rm: two-person room applies at once (the proposer is everyone else)');
+  const rm = await act({ action: 'removemember', token: tk.Anh, targetId: binhId });
+  assert(rm.ok, 'rm: creator removes at once, even with an unsettled balance, no vote');
+  const st2 = await state(tk.Anh);
+  assert(st2.members.length === 2 && !st2.members.some((m) => m.id === binhId), 'rm: member gone immediately');
+  assert(st2.former.length === 1 && st2.former[0].name === 'Binh', 'rm: former name kept for old rows');
+  assert(st2.room.creatorId === anhId, 'rm: creator identity does not move after a removal');
+  const dead = await state(tk.Binh);
+  assert(!dead.ok, 'rm: removed member session is dead');
+  const chiOwner = await act({ action: 'setownerpay', token: tk.Chi, accName: 'X', accNo: '1', phone: '' });
+  assert(!chiOwner.ok, 'rm: remaining members do not inherit creator rights');
+  const chiRemove = await act({ action: 'removemember', token: tk.Chi, targetId: anhId });
+  assert(!chiRemove.ok, 'rm: the new first member still cannot remove anyone');
 }
 
 // ===========================================================================
