@@ -241,6 +241,8 @@ var sess = null;
 try { sess = JSON.parse(localStorage.getItem("sct_sess") || "null"); } catch (e) { sess = null; }
 var S = null;         // last getstate payload
 var MY_VER = "__PAGE_VER__"; // replaced by tools/embed-page.mjs at build time
+var recentOpen = false; // home "Khoản mới nhất": 4 rows until expanded
+var histShown = 20;     // history tab: page the long log in chunks
 var curTab = "home";
 var calCursor = new Date(); calCursor.setDate(1);
 var selDay = null;
@@ -394,6 +396,8 @@ function render() {
   $$("#app [data-copy]").forEach(function (b) {
     b.onclick = function () { copyText(b.dataset.copy); };
   });
+  var rcT = $("#recentToggle");
+  if (rcT) rcT.onclick = function () { recentOpen = !recentOpen; renderHome(); };
   var stkT = $("#stkToggle");
   if (stkT) stkT.onclick = function () {
     var body = $("#stkBody"), hint = $("#stkHint");
@@ -422,7 +426,8 @@ function renderHome() {
   var op = openPeriod();
   var lbl = mine > 0 ? "Bạn được nhận lại" : mine < 0 ? "Bạn cần trả" : "Bạn đã cân bằng";
   var cls = mine > 0 ? "pos" : mine < 0 ? "neg" : "";
-  var recent = rows.expenses.concat(rows.payments).sort(function (a, b) { return b.createdAt - a.createdAt; }).slice(0, 8);
+  var recentAll = rows.expenses.concat(rows.payments).sort(function (a, b) { return b.createdAt - a.createdAt; }).slice(0, 8);
+  var recent = recentOpen ? recentAll : recentAll.slice(0, 4);
   var html = '<div class="card hero"><div class="balance-big"><div class="num ' + cls + '">' + fmt(Math.abs(mine)) +
     '</div><div class="lbl">' + lbl + (op ? ' — trong "' + esc(op.name) + '"' : " — các khoản chưa vào đợt") + "</div></div></div>";
   html += '<div class="card"><h3 class="sec">💱 Ai trả ai — quyết toán</h3>' + transfersHTML(computeTransfers(bal), true) + "</div>";
@@ -435,7 +440,8 @@ function renderHome() {
   if (recent.length) {
     html += '<div class="card"><h3 class="sec">🆕 Khoản mới nhất</h3>' + recent.map(function (r) {
       return r.desc !== undefined ? expenseLine(r) : paymentLine(r);
-    }).join("") + "</div>";
+    }).join("") +
+    (recentAll.length > 4 ? '<button class="ghost-btn" id="recentToggle">' + (recentOpen ? "Thu gọn ▴" : "Xem thêm " + (recentAll.length - 4) + " khoản ▾") + "</button>" : "") + "</div>";
   }
   $("#tab-home").innerHTML = html;
 }
@@ -469,7 +475,7 @@ function renderCal() {
     if (!es.length && !ps.length) html += '<p class="mut">Không có khoản nào.</p>';
     html += es.map(expenseLine).join("") + ps.map(paymentLine).join("") + "</div>";
   } else {
-    html += '<div class="card"><p class="mut">Chạm vào một ngày để xem các khoản của ngày đó. Số dưới ngày là tổng chi + đã trả.</p></div>';
+    html += '<p class="mut" style="margin:2px 4px">Chạm vào một ngày để xem các khoản của ngày đó.</p>';
   }
   $("#tab-cal").innerHTML = html;
   $("#calPrev").onclick = function () { calCursor.setMonth(calCursor.getMonth() - 1); renderCal(); };
@@ -486,7 +492,7 @@ function renderPeriods() {
   var op = openPeriod();
   if (!op) {
     html += '<div class="card"><h3 class="sec">Chưa có đợt nào đang mở</h3>' +
-      '<p class="mut">Mở đợt để gom các khoản theo đợt. Khoản ghi khi chưa có đợt sẽ tự vào đợt khi chốt.</p>' +
+      '<p class="mut">Khoản ghi khi chưa có đợt sẽ tự vào đợt khi chốt.</p>' +
       '<button class="big-btn" id="btnNewPeriod">+ Tạo đợt mới</button></div>';
   }
   var sorted = S.periods.slice().sort(function (a, b) { return b.createdAt - a.createdAt; });
@@ -495,23 +501,28 @@ function renderPeriods() {
       ? { expenses: S.expenses.filter(function (e) { return e.periodId === p.id; }), payments: S.payments.filter(function (x) { return x.periodId === p.id; }) }
       : workingRows();
     var total = rows.expenses.reduce(function (s, e) { return s + e.amount; }, 0);
-    html += '<div class="card"><h3 class="sec">🧾 ' + esc(p.name) + " " +
-      (p.closed ? '<span class="tag lock">🔒 đã chốt</span>' : '<span class="tag">đang mở</span>') + "</h3>" +
-      '<p class="mut">Tổng chi: <b>' + fmt(total) + "</b> · " + rows.expenses.length + " khoản chi · " + rows.payments.length + " khoản đã trả</p>" +
-      '<div style="margin-top:6px">' +
-      (p.closed ? settlementBlock(p.settlement) : settlementBlock({ transfers: computeTransfers(computeBalances(rows.expenses, rows.payments)) })) +
-      "</div>";
     if (!p.closed) {
-      html += '<button class="big-btn" data-close-period="' + p.id + '">Chốt đợt này</button>' +
-        '<p class="mut" style="margin-top:8px">Chốt đợt sẽ gom mọi khoản chưa vào đợt, tính quyết toán và khoá cứng — không sửa lại được.</p>';
+      html += '<div class="card"><h3 class="sec">🧾 ' + esc(p.name) + ' <span class="tag">đang mở</span></h3>' +
+        '<p class="mut">Tổng chi: <b>' + fmt(total) + "</b> · " + rows.expenses.length + " khoản chi · " + rows.payments.length + " khoản đã trả</p>" +
+        '<div style="margin-top:6px">' + settlementBlock({ transfers: computeTransfers(computeBalances(rows.expenses, rows.payments)) }) + "</div>" +
+        '<button class="big-btn" data-close-period="' + p.id + '">Chốt đợt này</button></div>';
     } else {
-      html += '<button class="ghost-btn" data-reopen-period="' + p.id + '">Đề xuất mở lại đợt</button>';
+      html += '<div class="card"><div class="rowline"><span style="font-weight:700">🧾 ' + esc(p.name) + ' <span class="tag lock">🔒 đã chốt</span></span>' +
+        '<button class="mini-btn" data-period-toggle="' + p.id + '">Quyết toán ▾</button></div>' +
+        '<p class="mut">Tổng chi: <b>' + fmt(total) + "</b> · " + rows.expenses.length + " khoản chi · " + rows.payments.length + " khoản đã trả</p>" +
+        '<div data-period-body="' + p.id + '" hidden><div style="margin-top:6px">' + settlementBlock(p.settlement) + "</div>" +
+        '<button class="ghost-btn" data-reopen-period="' + p.id + '">Đề xuất mở lại đợt</button></div></div>';
     }
-    html += "</div>";
   });
   $("#tab-periods").innerHTML = html;
   var np = $("#btnNewPeriod");
   if (np) np.onclick = openPeriodForm;
+  $$("#tab-periods [data-period-toggle]").forEach(function (b) {
+    b.onclick = function () {
+      var body = document.querySelector('[data-period-body="' + b.dataset.periodToggle + '"]');
+      if (body) { body.hidden = !body.hidden; b.textContent = body.hidden ? "Quyết toán ▾" : "Thu gọn ▴"; }
+    };
+  });
   $$("#tab-periods [data-close-period]").forEach(function (b) {
     b.onclick = function () { confirmClosePeriod(b.dataset.closePeriod); };
   });
@@ -530,10 +541,14 @@ function renderHistory() {
   var items = S.history.slice().reverse();
   var html = '<div class="card"><h3 class="sec">🕘 Lịch sử của tôi</h3>';
   if (!items.length) html += '<p class="mut">Chưa có hoạt động nào.</p>';
-  html += items.map(function (h) {
+  html += items.slice(0, histShown).map(function (h) {
     return '<div class="hist-item"><div class="when">' + fmtTime(h.ts) + "</div>" + esc(h.text) + "</div>";
-  }).join("") + "</div>";
+  }).join("");
+  if (items.length > histShown) html += '<button class="ghost-btn" id="histMore">Xem thêm (' + (items.length - histShown) + ' dòng cũ hơn)</button>';
+  html += "</div>";
   $("#tab-history").innerHTML = html;
+  var hm = $("#histMore");
+  if (hm) hm.onclick = function () { histShown += 30; renderHistory(); };
 }
 function voteBoxesHTML() {
   var html = "";
